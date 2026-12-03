@@ -227,7 +227,7 @@
   }
   function addRock(x,z,s=1){sphere(x,.18*s,z,.46*s,'#89978a',8,5,[1.35,.56,1]);}
   function buildWorld(){
-    plane(-70,-60,70,40,-.14,'#4e7554');
+    // The terrain mesh itself is the ground. A giant overlapping ground quad caused painter-order overdraw in the software renderer.
     buildTerrain();
     // A layered far bank gives the lake a defined basin and a more natural horizon.
     for(let i=0;i<16;i++){
@@ -284,20 +284,22 @@
     for(const x of [-9.72,-6.28])box(x,1.48,6.13,.10,1.8,.10,'#80664a');
     box(-8,.52,6.13,4.7,.10,1.65,'#aa8b5d');
     for(let i=0;i<8;i++)box(-10.1+i*.6,.60,6.13,.53,.055,1.58,i%2?'#b89464':'#9f7c50');
-    // Equipment hut is deliberately smaller and set back so it cannot dominate the lake view.
-    box(12.7, .92,4.4,2.75,1.84,2.85,'#c5c8b0');
-    roofPanel([11.15,1.86,2.88],[12.7,2.70,2.88],[12.7,2.70,5.92],[11.15,1.86,5.92],'#80664d');
-    roofPanel([12.7,2.70,2.88],[14.25,1.86,2.88],[14.25,1.86,5.92],[12.7,2.70,5.92],'#947451');
-    addTri([11.15,1.86,5.92],[12.7,2.70,5.92],[12.7,1.84,5.92],'#b7bea9');
-    addTri([12.7,2.70,5.92],[14.25,1.86,5.92],[12.7,1.84,5.92],'#b7bea9');
-    box(12.7,.75,5.87,.72,1.38,.10,'#41645a');
-    box(12.7,.75,5.94,.52,1.12,.05,'#967454');
-    box(12.7,1.83,5.98,1.45,.18,.10,'#31584f');
-    // Small framed side window and chimney make the hut legible at a glance.
-    box(14.10,1.10,4.45,.10,.68,.72,'#44665b');
-    box(14.16,1.10,4.45,.055,.49,.53,'#a9c8b7');
-    box(13.45,2.64,3.45,.35,1.1,.36,'#8c7252');
-    box(13.45,3.22,3.45,.48,.16,.47,'#6d5a43');
+    // Compact equipment hut moved to the far-right edge of the village so the lake remains the focal point.
+    box(19.0,.78,1.0,2.25,1.56,2.35,'#c5c8b0');
+    roofPanel([17.72,1.58,-.28],[19.0,2.30,-.28],[19.0,2.30,2.28],[17.72,1.58,2.28],'#80664d');
+    roofPanel([19.0,2.30,-.28],[20.28,1.58,-.28],[20.28,1.58,2.28],[19.0,2.30,2.28],'#947451');
+    addTri([17.72,1.58,2.28],[19.0,2.30,2.28],[19.0,1.56,2.28],'#b7bea9');
+    addTri([19.0,2.30,2.28],[20.28,1.58,2.28],[19.0,1.56,2.28],'#b7bea9');
+    // Door and two windows face the approach path, not a blank rear wall.
+    box(19.0,.70,2.22,.62,1.20,.10,'#41645a');
+    box(19.0,.70,2.29,.44,1.00,.05,'#967454');
+    box(19.0,1.57,2.32,1.35,.15,.10,'#31584f');
+    box(18.12,1.0,2.24,.38,.48,.10,'#44665b');
+    box(18.12,1.0,2.30,.27,.36,.04,'#a9c8b7');
+    box(19.88,1.0,2.24,.38,.48,.10,'#44665b');
+    box(19.88,1.0,2.30,.27,.36,.04,'#a9c8b7');
+    box(20.05,1.0,.25,.08,.55,.45,'#44665b');
+    box(20.1,2.05,.0,.28,.78,.28,'#8c7252');
     // wooden dock walkway and platform
     box(3,-.005,-6.6,2.3,.28,9.3,'#926f4e');
     for(let z=-2.5;z>-11.2;z-=.62)box(3,.145,z,2.34,.045,.52,((Math.abs(z*10)%2)<1)?'#b08a5e':'#a47b52');
@@ -523,7 +525,7 @@
   function getInteraction(){
     if(near(3,-11.5,3.2))return {type:'fish',label:'Fish from the dock'};
     if(near(-8,6.3,3.6))return {type:'market',label:'Open your fish market'};
-    if(near(12.7,8.0,3.4))return {type:'gear',label:'Visit the equipment shop'};
+    if(near(19.0,5.2,3.4))return {type:'gear',label:'Visit the equipment shop'};
     return null;
   }
   function updateInteraction(){interaction=getInteraction();const p=$('interaction-prompt');p.hidden=!playing||!!fishing||!interaction||panelOpen;if(interaction){$('prompt-text').textContent=interaction.label;} }
@@ -536,7 +538,7 @@
     if(z<-2.1&&x>-25&&x<25){const onDock=x>1.65&&x<4.35&&z>-11.6&&z<-2;const onPlatform=x>.35&&x<5.65&&z>-13.9&&z<-10.5;if(!onDock&&!onPlatform)return false;}
     // Building footprints and fence.
     if(x>-11.25&&x<-4.75&&z>.75&&z<5.55)return false;
-    if(x>11.1&&x<14.3&&z>2.8&&z<6.1)return false;
+    if(x>17.7&&x<20.3&&z>-.25&&z<2.35)return false;
     return true;
   }
   function updateMovement(dt){
