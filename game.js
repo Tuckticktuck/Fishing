@@ -3,7 +3,25 @@
 
   const $ = (id) => document.getElementById(id);
   const canvas = $('world');
-  const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  let gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  let fallbackCanvas = null, fallbackCtx = null, rendererFallback = false;
+  function activateFallback(reason) {
+    if (rendererFallback) return;
+    rendererFallback = true;
+    console.warn('Tidebound: switching to compatibility renderer.', reason || '');
+    fallbackCanvas = document.createElement('canvas');
+    fallbackCanvas.setAttribute('aria-label', 'Illustrated view of Willow Lake fishing village');
+    fallbackCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:0;';
+    $('game-shell').insertBefore(fallbackCanvas, $('game-shell').firstChild);
+    fallbackCtx = fallbackCanvas.getContext('2d');
+    canvas.style.display = 'none';
+    if (!fallbackCtx) {
+      const notice = document.createElement('div');
+      notice.textContent = 'Your browser could not start the 3D graphics view. Try opening this game in Safari or Chrome.';
+      notice.style.cssText = 'position:absolute;inset:20% 8%;z-index:20;color:#fff;font:600 16px system-ui;text-align:center;';
+      $('game-shell').appendChild(notice);
+    }
+  }
   const SAVE_KEY = 'tidebound_village_save_v2';
   const FISH = [
     { id:'bluegill', name:'Bluegill', emoji:'🐟', rarity:'Common', min:0.2, max:1.1, base:5, habitat:'Quiet lake edges', times:['Morning','Afternoon'] },
@@ -152,7 +170,8 @@
 
   function compile(type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;}
   function initGL(){
-    if(!gl) { document.body.innerHTML='<div style="padding:24px;color:white;font-family:system-ui">This browser does not support WebGL, which is required for the 3D fishing village. Try a recent version of Safari, Chrome, or Firefox.</div>'; return false; }
+    if(!gl) { activateFallback('WebGL is unavailable'); return !!fallbackCtx; }
+    try {
     program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vertexShader));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragmentShader));gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);vertexCount=mesh.length/10;
@@ -160,6 +179,11 @@
     attrs.forEach(([name,size,offset])=>{const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,40,offset*4);});
     u.vp=gl.getUniformLocation(program,'uVP');u.time=gl.getUniformLocation(program,'uTime');u.camera=gl.getUniformLocation(program,'uCamera');u.sky=gl.getUniformLocation(program,'uSky');u.weather=gl.getUniformLocation(program,'uWeather');u.ambient=gl.getUniformLocation(program,'uAmbient');
     gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearDepth(1);return true;
+    } catch (error) {
+      console.error('Tidebound WebGL initialization failed:', error);
+      activateFallback(error);
+      return !!fallbackCtx;
+    }
   }
 
   // Compact matrix helpers (column-major WebGL matrices).
@@ -174,8 +198,47 @@
 
   function resize(){const dpr=Math.min(window.devicePixelRatio||1,data.options.quality==='performance'?1:1.65);const w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;if(gl)gl.viewport(0,0,w,h);}}
   function cameraForward(){const cp=Math.cos(player.pitch);return [Math.sin(player.yaw)*cp,Math.sin(player.pitch),-Math.cos(player.yaw)*cp];}
+  function renderFallback(now) {
+    if (!fallbackCtx) return;
+    const dpr=Math.min(window.devicePixelRatio||1,data.options.quality==='performance'?1:1.5);
+    const w=Math.max(1,Math.floor(fallbackCanvas.clientWidth*dpr)),h=Math.max(1,Math.floor(fallbackCanvas.clientHeight*dpr));
+    if(fallbackCanvas.width!==w||fallbackCanvas.height!==h){fallbackCanvas.width=w;fallbackCanvas.height=h;}
+    const c=fallbackCtx; c.setTransform(dpr,0,0,dpr,0,0);
+    const W=w/dpr,H=h/dpr,t=now*.001,night=data.time<5.5||data.time>20.1;
+    const sky=c.createLinearGradient(0,0,0,H*.68);
+    sky.addColorStop(0,night?'#172e3c':data.weather==='Stormy'?'#687b7d':data.weather==='Rainy'?'#91a9a7':'#83c0cc');
+    sky.addColorStop(1,night?'#526b70':data.weather==='Stormy'?'#a2aaa0':'#e3d9b9');
+    c.fillStyle=sky;c.fillRect(0,0,W,H);
+    const sunX=W*(.76+Math.sin(data.time/24*Math.PI*2)*.08),sunY=H*(night?.19:.22);
+    c.beginPath();c.arc(sunX,sunY,night?17:30,0,Math.PI*2);c.fillStyle=night?'#e6e6d2':'#f6d99a';c.fill();
+    c.fillStyle=night?'#637b78':'#819e7c';
+    c.beginPath();c.moveTo(0,H*.51);for(let i=0;i<=12;i++){const x=W*i/12,y=H*(.39+Math.sin(i*1.7+player.yaw*.3)*.045);c.lineTo(x,y);}c.lineTo(W,H*.65);c.lineTo(0,H*.65);c.fill();
+    const water=c.createLinearGradient(0,H*.48,0,H*.83);water.addColorStop(0,'#5a9b9a');water.addColorStop(1,'#326b70');
+    c.fillStyle=water;c.fillRect(0,H*.51,W,H*.33);
+    c.strokeStyle='rgba(214,232,207,.26)';c.lineWidth=1;
+    for(let i=0;i<20;i++){const y=H*(.54+i*.014),shift=(t*16+i*31)%W;c.beginPath();c.moveTo(shift-W*.12,y);c.lineTo(shift+W*.12,y);c.stroke();}
+    c.fillStyle='#75946f';c.fillRect(0,H*.80,W,H*.20);
+    // Dock extends from the foreground into Willow Lake.
+    const dockX=W*.51+Math.sin(player.yaw)*W*.16;
+    c.fillStyle='#785b40';c.beginPath();c.moveTo(dockX-W*.11,H);c.lineTo(dockX-W*.045,H*.58);c.lineTo(dockX+W*.045,H*.58);c.lineTo(dockX+W*.13,H);c.closePath();c.fill();
+    c.strokeStyle='#c39a69';c.lineWidth=3;
+    for(let i=0;i<10;i++){const p=i/10,y=H*(.60+p*.40),half=W*(.05+p*.08);c.beginPath();c.moveTo(dockX-half,y);c.lineTo(dockX+half,y);c.stroke();}
+    // Shoreline trees frame the view and provide depth cues.
+    function tree(x,base,scale,color){c.fillStyle='#73563e';c.fillRect(x-4*scale,base-45*scale,8*scale,48*scale);c.fillStyle=color;c.beginPath();c.arc(x,base-58*scale,27*scale,0,Math.PI*2);c.arc(x-17*scale,base-43*scale,19*scale,0,Math.PI*2);c.arc(x+17*scale,base-43*scale,19*scale,0,Math.PI*2);c.fill();}
+    const shift=(player.yaw*W*.22)%W;
+    for(let i=0;i<12;i++){const x=((i/11)*W+shift+W)%W;const side=Math.min(x,W-x);const scale=.55+side/W*.8;tree(x,H*(.57+(i%3)*.035),scale,['#426f57','#527d5b','#62865f'][i%3]);}
+    // Market and equipment shed appear as recognizable village landmarks when facing back inland.
+    if(Math.cos(player.yaw)<-.15){
+      function building(x,y,bw,bh,roof){c.fillStyle='#e3d7bc';c.fillRect(x-bw/2,y-bh,bw,bh);c.fillStyle=roof;c.beginPath();c.moveTo(x-bw*.62,y-bh);c.lineTo(x,y-bh- bh*.42);c.lineTo(x+bw*.62,y-bh);c.closePath();c.fill();c.fillStyle='#527b75';c.fillRect(x-bw*.34,y-bh*.65,bw*.22,bh*.27);c.fillRect(x+bw*.12,y-bh*.65,bw*.22,bh*.27);}
+      building(W*.36,H*.74,W*.19,H*.25,'#315c57');building(W*.72,H*.76,W*.14,H*.21,'#96724f');
+    }
+    if(data.weather==='Rainy'||data.weather==='Stormy'){c.strokeStyle='rgba(235,244,240,.32)';c.lineWidth=1;for(let i=0;i<70;i++){const x=(i*97+t*120)%W,y=(i*53+t*260)%(H*.82);c.beginPath();c.moveTo(x,y);c.lineTo(x-5,y+13);c.stroke();}}
+    if(night){c.fillStyle='rgba(12,28,43,.30)';c.fillRect(0,0,W,H);}
+  }
   function render(now){
-    if(!gl||!program)return;resize();const time=now*.001;const f=cameraForward(),eye=[player.x,player.y+1.62-(player.crouch?.45:0),player.z],target=[eye[0]+f[0],eye[1]+f[1],eye[2]+f[2]];
+    if(rendererFallback){renderFallback(now);return;}
+    if(!gl||!program){activateFallback('Renderer was not initialized');renderFallback(now);return;}
+    resize();const time=now*.001;const f=cameraForward(),eye=[player.x,player.y+1.62-(player.crouch?.45:0),player.z],target=[eye[0]+f[0],eye[1]+f[1],eye[2]+f[2]];
     const proj=perspective(Math.PI/2.75,canvas.width/canvas.height,.08,110),view=lookAt(eye,target,[0,1,0]),vp=multiply(proj,view);
     const hour=data.time;let sky=hour<5.5||hour>20.1?[.15,.25,.30]:hour<7||hour>18.2?[.62,.53,.39]:[.57,.75,.77];
     if(data.weather==='Rainy'){sky=sky.map(v=>v*.82);} if(data.weather==='Stormy'){sky=sky.map(v=>v*.59);}

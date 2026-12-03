@@ -46,3 +46,6 @@ Progress is stored in this browser using `localStorage`. It is offline and devic
 ## Development scope
 
 This commit establishes the playable starting village and core loop. The selected long-term design includes additional freshwater and saltwater regions, boats, larger business facilities, and more fish species; those are not represented as unlocked content in this first playable milestone yet.
+
+## Graphics compatibility
+Tidebound prefers WebGL for its 3D village. If a browser or embedded web view cannot initialize WebGL, the game automatically switches to an illustrated 2D compatibility scene so the world is still visible and the fishing/business menus remain usable. For the full 3D experience, open the GitHub Pages site in the latest Safari or Chrome.
