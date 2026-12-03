@@ -521,7 +521,7 @@
   function getInteraction(){
     if(near(3,-11.5,3.2))return {type:'fish',label:'Fish from the dock'};
     if(near(-8,6.3,3.6))return {type:'market',label:'Open your fish market'};
-    if(near(8,5.8,3.3))return {type:'gear',label:'Visit the equipment shop'};
+    if(near(12.7,8.0,3.4))return {type:'gear',label:'Visit the equipment shop'};
     return null;
   }
   function updateInteraction(){interaction=getInteraction();const p=$('interaction-prompt');p.hidden=!playing||!!fishing||!interaction||panelOpen;if(interaction){$('prompt-text').textContent=interaction.label;} }
@@ -534,7 +534,7 @@
     if(z<-2.1&&x>-25&&x<25){const onDock=x>1.65&&x<4.35&&z>-11.6&&z<-2;const onPlatform=x>.35&&x<5.65&&z>-13.9&&z<-10.5;if(!onDock&&!onPlatform)return false;}
     // Building footprints and fence.
     if(x>-11.25&&x<-4.75&&z>.75&&z<5.55)return false;
-    if(x>5.5&&x<10.5&&z>.9&&z<5.25)return false;
+    if(x>11.1&&x<14.3&&z>2.8&&z<6.1)return false;
     return true;
   }
   function updateMovement(dt){
