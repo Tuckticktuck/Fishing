@@ -411,31 +411,50 @@
     const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
     const sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
     const eyeY=player.y+1.62-(player.crouch?.45:0);
-    const focal=H*.82;
-    function project(point,wave){
+    const focal=H*.82,nearPlane=.16;
+    // Transform world vertices into camera space first. Clip triangles at the
+    // near plane instead of discarding an entire triangle when one corner
+    // passes behind the camera. This prevents terrain popping as the player
+    // walks or turns close to the ground.
+    function toCamera(point,wave){
       let py=point[1];
       if(wave)py+=Math.sin(point[0]*.75+t*1.15)*.035+Math.cos(point[2]*.55+t*.8)*.026;
       const dx=point[0]-player.x,dy=py-eyeY,dz=point[2]-player.z;
-      const depth=dx*sy*cp+dy*sp-dz*cy*cp;
-      if(depth<=.16)return null;
-      const right=dx*cy+dz*sy;
-      const up=-dx*sy*sp+dy*cp+dz*cy*sp;
-      const scale=focal/depth;
-      return {x:W*.5+right*scale,y:H*.5-up*scale,z:depth};
+      return {
+        x:dx*cy+dz*sy,
+        y:-dx*sy*sp+dy*cp+dz*cy*sp,
+        z:dx*sy*cp+dy*sp-dz*cy*cp
+      };
+    }
+    function projectCamera(p){
+      const scale=focal/p.z;
+      return {x:W*.5+p.x*scale,y:H*.5-p.y*scale,z:p.z};
+    }
+    function clipNearPlane(poly){
+      const out=[];
+      for(let i=0;i<poly.length;i++){
+        const curr=poly[i],prev=poly[(i+poly.length-1)%poly.length];
+        const currIn=curr.z>=nearPlane,prevIn=prev.z>=nearPlane;
+        if(currIn!==prevIn){
+          const t=(nearPlane-prev.z)/(curr.z-prev.z);
+          out.push({x:prev.x+(curr.x-prev.x)*t,y:prev.y+(curr.y-prev.y)*t,z:nearPlane});
+        }
+        if(currIn)out.push(curr);
+      }
+      return out;
     }
     const projected=[];
     for(let i=0;i<triangles.length;i++){
       const tri=triangles[i];
-      const p0=project(tri.points[0],tri.wave);
-      const p1=project(tri.points[1],tri.wave);
-      const p2=project(tri.points[2],tri.wave);
-      if(!p0||!p1||!p2)continue;
-      const depth=(p0.z+p1.z+p2.z)/3;
+      const cameraPoly=clipNearPlane(tri.points.map(p=>toCamera(p,tri.wave)));
+      if(cameraPoly.length<3)continue;
+      const points=cameraPoly.map(projectCamera);
+      const depth=points.reduce((sum,p)=>sum+p.z,0)/points.length;
       if(depth>105)continue;
-      const minX=Math.min(p0.x,p1.x,p2.x),maxX=Math.max(p0.x,p1.x,p2.x);
-      const minY=Math.min(p0.y,p1.y,p2.y),maxY=Math.max(p0.y,p1.y,p2.y);
+      const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
+      const minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y));
       if(maxX< -W*.2||minX>W*1.2||maxY< -H*.3||minY>H*1.3)continue;
-      projected.push({tri,points:[p0,p1,p2],depth});
+      projected.push({tri,points,depth});
     }
     projected.sort((a,b)=>b.depth-a.depth);
     const light=[-.42,.86,.31];
@@ -461,8 +480,8 @@
       const bb=Math.max(0,Math.min(255,Math.round(b*255)));
       c.fillStyle='rgb('+rr+','+gg+','+bb+')';
       c.beginPath();c.moveTo(item.points[0].x,item.points[0].y);
-      c.lineTo(item.points[1].x,item.points[1].y);
-      c.lineTo(item.points[2].x,item.points[2].y);c.closePath();c.fill();
+      for(let pi=1;pi<item.points.length;pi++)c.lineTo(item.points[pi].x,item.points[pi].y);
+      c.closePath();c.fill();
     }
     if(data.weather==='Rainy'||data.weather==='Stormy'){
       c.strokeStyle='rgba(235,244,240,.28)';c.lineWidth=1;
@@ -565,22 +584,24 @@
     if(data.level<1)return;fishFightTimer=0;$('held-rod').classList.add('visible');fishing={phase:'ready',timer:0,tension:25,progress:0,fish:null};$('fishing-panel').hidden=false;$('fishing-title').textContent='Ready to cast?';$('fishing-message').textContent='Find a quiet patch of water and cast your line.';$('fishing-indicator').classList.remove('biting');$('tension-wrap').hidden=true;$('fishing-action').innerHTML='Cast line <span>→</span>';$('fishing-tip').textContent='A good cast starts a new chance at a catch.';$('interaction-prompt').hidden=true;setStatus('Preparing your cast');}
   function closeFishing(){if(!fishing)return;fishing=null;$('held-rod').classList.remove('visible');$('fishing-panel').hidden=true;setStatus('Explore the village');updateInteraction();}
   function fishingAction(){if(!fishing)return;
-    if(fishing.phase==='ready'){fishing.phase='waiting';const weatherBoost=data.weather==='Rainy'||data.weather==='Cloudy'?1.1:data.weather==='Stormy'?.45:0;fishing.timer=Math.max(2.4,5+Math.random()*5-weatherBoost-data.upgrades.lure*.55);$('fishing-title').textContent='A little patience...';$('fishing-message').textContent='Your line settles on the lake. Watch the float for a bite.';$('fishing-action').disabled=true;$('fishing-action').textContent='Waiting for a bite';$('fishing-tip').textContent='Fish are more active at different times of day.';setStatus('Waiting for a bite');return;}
-    if(fishing.phase==='bite'){fishing.phase='fight';fishing.progress=3;fishing.tension=24;$('fishing-title').textContent='You have a fish!';$('fishing-message').textContent='Tap Reel in when the fish eases off. Let the tension settle between pulls.';$('fishing-action').textContent='Reel in';$('fishing-action').disabled=false;$('tension-wrap').hidden=false;$('fishing-tip').textContent='Short, timed pulls are safer than holding the reel.';return;}
+    if(fishing.phase==='ready'){fishing.phase='waiting';const weatherBoost=data.weather==='Rainy'||data.weather==='Cloudy'?1.1:data.weather==='Stormy'?.45:0;fishing.timer=Math.max(1.8,3+Math.random()*3-weatherBoost*.55-data.upgrades.lure*.35);$('fishing-title').textContent='A little patience...';$('fishing-message').textContent='Your line settles on the lake. Watch the float for a bite.';$('fishing-action').disabled=true;$('fishing-action').textContent='Waiting for a bite';$('fishing-tip').textContent='Fish are more active at different times of day.';setStatus('Waiting for a bite');return;}
+    if(fishing.phase==='bite'){fishing.phase='fight';fishing.progress=10;fishing.tension=16;$('fishing-title').textContent='You have a fish!';$('fishing-message').textContent='Tap Reel in steadily. Tension now drops faster between pulls, so you have more room to bring the fish in.';$('fishing-action').textContent='Reel in';$('fishing-action').disabled=false;$('tension-wrap').hidden=false;$('fishing-tip').textContent='Short, timed pulls are safer than holding the reel.';return;}
     if(fishing.phase==='fight'){
-      const tension=fishing.tension;const reelBonus=1+data.upgrades.reel*.1+data.upgrades.rod*.04;
-      if(tension>76){fishing.tension=Math.min(100,tension+9);fishing.progress+=2.5*reelBonus;}
-      else if(tension<37){fishing.tension=Math.min(100,tension+22);fishing.progress+=9.5*reelBonus;}
-      else {fishing.tension=Math.min(100,tension+16);fishing.progress+=7.5*reelBonus;}
+      const tension=fishing.tension;const reelBonus=1+data.upgrades.reel*.10+data.upgrades.rod*.06;
+      // More forgiving reeling: meaningful progress on each pull, with a
+      // smaller tension penalty and a safer response when the line is strained.
+      if(tension>82){fishing.tension=Math.min(100,tension+6);fishing.progress+=8.5*reelBonus;}
+      else if(tension<48){fishing.tension=Math.min(100,tension+13);fishing.progress+=15*reelBonus;}
+      else {fishing.tension=Math.min(100,tension+10);fishing.progress+=12.5*reelBonus;}
       if(fishing.progress>=100){landFish();return;}updateFishingUI();
     }
   }
   function updateFishing(dt){if(!fishing)return;
     if(fishing.phase==='waiting'){fishing.timer-=dt;if(fishing.timer<=0){fishing.phase='bite';$('fishing-title').textContent='A bite!';$('fishing-message').textContent='The float dipped. Set the hook now!';$('fishing-action').disabled=false;$('fishing-action').textContent='Set the hook!';$('fishing-indicator').style.background='linear-gradient(90deg,rgba(215,170,94,.3),rgba(227,209,145,.35))';$('fishing-tip').textContent='React quickly before the fish gets away.';toast('A fish is biting!');playChime(650,.18);}}
     else if(fishing.phase==='fight'){
-      fishFightTimer+=dt;fishing.tension=Math.max(8,fishing.tension-(8+data.upgrades.line*1.3)*dt);
-      if(fishFightTimer>.9){fishFightTimer=0;if(Math.random()<.7){fishing.tension=Math.min(100,fishing.tension+5+Math.random()*12);fishing.progress=Math.max(0,fishing.progress-(Math.random()*1.8));}}
-      if(fishing.tension>=97){fishing.phase='snapped';$('fishing-title').textContent='The line snapped';$('fishing-message').textContent='That fish made one final run. Try again with a stronger line or gentler reel.';$('fishing-action').textContent='Try again';$('fishing-action').disabled=false;$('tension-wrap').hidden=true;$('fishing-tip').textContent='Let the tension fall before your next reel burst.';toast('The fish got away.');return;}
+      fishFightTimer+=dt;fishing.tension=Math.max(6,fishing.tension-(14+data.upgrades.line*1.8)*dt);
+      if(fishFightTimer>1.15){fishFightTimer=0;if(Math.random()<.48){fishing.tension=Math.min(96,fishing.tension+3+Math.random()*6);fishing.progress=Math.max(0,fishing.progress-(Math.random()*.7));}}
+      if(fishing.tension>=99){fishing.phase='snapped';$('fishing-title').textContent='The line snapped';$('fishing-message').textContent='That fish made one final run. Try again with a stronger line or gentler reel.';$('fishing-action').textContent='Try again';$('fishing-action').disabled=false;$('tension-wrap').hidden=true;$('fishing-tip').textContent='Let the tension fall before your next reel burst.';toast('The fish got away.');return;}
       updateFishingUI();
     }
   }
