@@ -83,7 +83,7 @@
       vec3 n=normalize(vNormal);
       vec3 light=normalize(vec3(-0.42,0.86,0.31));
       float diffuse=abs(dot(n,light));
-      float shade=uAmbient+diffuse*0.43;
+      float shade=uAmbient+diffuse*0.36;
       vec3 col=vColor*shade;
       float grain=sin(vWorld.x*5.7+sin(vWorld.z*3.1))*sin(vWorld.z*6.3-vWorld.x*1.8);
       col*=1.0+grain*0.018;
@@ -190,7 +190,7 @@
   }
   function addRock(x,z,s=1){sphere(x,.18*s,z,.46*s,'#89978a',8,5,[1.35,.56,1]);}
   function buildWorld(){
-    plane(-70,-60,70,40,-.12,'#789b78');
+    plane(-70,-60,70,40,-.12,'#547b5d');
     // Distant rolling tree line and low hills
     for(let i=0;i<13;i++){const x=-30+i*5; sphere(x,1.0,-28,4.2,'#809b7b',8,5,[1.3,.55,.5]);}
     // Water, lake shallows and shoreline
@@ -220,11 +220,11 @@
     box(-8,2.48,5.98,4.4,.15,.72,'#8fb8a1');
     for(let i=0;i<6;i++)box(-10.05+i*.82,2.48,6.0,.43,.16,.74,i%2?'#f0e8d2':'#6f9d8c');
     // Equipment shed on right
-    box(8,1.35,3.1,4.7,2.7,4.3,'#c8d0b6');
-    roofPanel([5.45,2.72,.85],[8,3.9,.85],[8,3.9,5.35],[5.45,2.72,5.35],'#966f50');
-    roofPanel([8,3.9,.85],[10.55,2.72,.85],[10.55,2.72,5.35],[8,3.9,5.35],'#a77b54');
-    box(8,1.0,5.3,1.2,1.9,.1,'#41645a');box(8,1.0,5.38,.85,1.55,.05,'#967454');
-    box(8,2.55,5.42,2.0,.28,.11,'#31584f');
+    box(11.2,1.05,5.0,3.8,2.1,3.5,'#b9c5ae');
+    roofPanel([9.1,2.12,3.1],[11.2,3.08,3.1],[11.2,3.08,6.9],[9.1,2.12,6.9],'#80664d');
+    roofPanel([11.2,3.08,3.1],[13.3,2.12,3.1],[13.3,2.12,6.9],[11.2,3.08,6.9],'#947451');
+    box(11.2,.83,6.82,.95,1.55,.1,'#41645a');box(11.2,.83,6.89,.68,1.28,.05,'#967454');
+    box(11.2,2.05,6.93,1.65,.22,.11,'#31584f');
     // wooden dock walkway and platform
     box(3,-.005,-6.6,2.3,.28,9.3,'#926f4e');
     for(let z=-2.5;z>-11.2;z-=.62)box(3,.145,z,2.34,.045,.52,((Math.abs(z*10)%2)<1)?'#b08a5e':'#a47b52');
@@ -237,7 +237,7 @@
     // reeds / cattails at lake edge
     for(let i=0;i<20;i++){const x=-18+i*1.8; if(x>0&&x<6)continue; cylinder(x,-.04,-2.65,.035,.65+(i%3)*.16,'#648b63',5);sphere(x,.68+(i%3)*.16,-2.65,.07,'#795c43',5,4,[.6,1.4,.6]);}
     // trees framing village. Leave middle clearing and route free.
-    const trees=[[-18,1,1.3],[-17,9,1.1],[-14,14,1.35],[-12,-1,1.0],[-15,-9,1.2],[-12,-17,1.2],[-9,13,1.1],[-3,15,1.25],[3,16,1.1],[10,13,1.3],[15,9,1.25],[17,1,1.25],[15,-8,1.1],[11,-17,1.2],[20,-18,1.4],[-21,-21,1.3],[21,18,1.4]];
+    const trees=[[-18,1,1.3],[-17,9,1.1],[-14,14,1.35],[-12,-1,1.0],[-15,-9,1.2],[-12,-17,1.2],[-9,13,1.1],[-3,15,1.25],[3,16,1.1],[10,13,1.3],[15,9,1.25],[17,1,1.25],[15,-8,1.1],[11,-17,1.2],[20,-18,1.4],[-21,-21,1.3],[21,18,1.4],[-24,5,1.5],[-22,-5,1.25],[-20,17,1.4],[-17,20,1.35],[-8,20,1.2],[0,21,1.3],[8,21,1.2],[17,19,1.45],[23,12,1.5],[23,-5,1.35],[19,-14,1.25],[-23,-17,1.35],[-18,-24,1.4],[14,-23,1.4],[23,-24,1.45]];
     trees.forEach((t,i)=>addTree(t[0],t[1],t[2],i));
     // small pines near the far bank
     for(let i=0;i<9;i++){const x=-20+i*5; cylinder(x,0,-25,.18,1.6,'#795c43',7);cone(x,1.1,-25,1.05,2.6,'#426d58',8);cone(x,2.2,-25,.78,2.0,'#4f8061',8);}
@@ -245,11 +245,11 @@
     // fence near back of the village
     for(let x=-16;x<-11;x+=1.7){box(x,.52,10,.12,1,.12,'#987653');}box(-13.5,.72,10,5.2,.12,.12,'#b08b60');
     // Layered grass tufts and wildflowers break up the broad, flat ground.
-    for(let i=0;i<190;i++){
-      const x=-23+((i*73)%457)/10,z=-22+((i*137)%390)/10;
+    for(let i=0;i<360;i++){
+      const x=-25+((i*73)%497)/10,z=-23+((i*137)%410)/10;
       if((x>-11.5&&x<-4.5&&z>.5&&z<6)||(x>5&&x<11&&z>.5&&z<6)||(x>1.5&&x<4.5&&z>-14&&z<-.8))continue;
       if(z<-2.3)continue;
-      addGrass(x,z,.55+((i*19)%10)/12,i%4);
+      addGrass(x,z,.72+((i*19)%10)/10,i%4);
     }
     for(let i=0;i<34;i++){
       const x=-17+((i*29)%330)/10,z=1+((i*17)%145)/10;
@@ -356,14 +356,14 @@
     }
     projected.sort((a,b)=>b.depth-a.depth);
     const light=[-.42,.86,.31];
-    let ambient=night?.30:hour<7||hour>18.2?.43:.58;
+    let ambient=night?.28:hour<7||hour>18.2?.36:.44;
     if(data.weather==='Cloudy')ambient-=.07;
     if(data.weather==='Rainy')ambient-=.12;
     if(data.weather==='Stormy')ambient-=.19;
     for(const item of projected){
       const tri=item.tri,n=tri.normal;
       const diffuse=Math.abs(n[0]*light[0]+n[1]*light[1]+n[2]*light[2]);
-      const shade=ambient+diffuse*.48;
+      const shade=ambient+diffuse*.36;
       const fog=Math.max(0,Math.min(1,(item.depth-35)/43))*.8;
       let r=tri.color[0]*shade,g=tri.color[1]*shade,b=tri.color[2]*shade;
       if(tri.wave){
@@ -423,7 +423,7 @@
     const hour=data.time;let sky=hour<5.5||hour>20.1?[.15,.25,.30]:hour<7||hour>18.2?[.62,.53,.39]:[.57,.75,.77];
     if(data.weather==='Rainy'){sky=sky.map(v=>v*.82);} if(data.weather==='Stormy'){sky=sky.map(v=>v*.59);}
     gl.clearColor(...sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-    gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform1f(u.time,time);gl.uniform3fv(u.camera,eye);gl.uniform3fv(u.sky,sky);gl.uniform1f(u.weather,data.weather==='Stormy'?1:data.weather==='Rainy'?.5:0);let ambient=(hour<5.5||hour>20.1)?.30:(hour<7||hour>18.2)?.43:.58;if(data.weather==='Cloudy')ambient-=.07;if(data.weather==='Rainy')ambient-=.12;if(data.weather==='Stormy')ambient-=.19;gl.uniform1f(u.ambient,Math.max(.2,ambient));gl.drawArrays(gl.TRIANGLES,0,vertexCount);if(!webglVerified&&frame%3===0)verifyWebGLFrame(sky);
+    gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform1f(u.time,time);gl.uniform3fv(u.camera,eye);gl.uniform3fv(u.sky,sky);gl.uniform1f(u.weather,data.weather==='Stormy'?1:data.weather==='Rainy'?.5:0);let ambient=(hour<5.5||hour>20.1)?.28:(hour<7||hour>18.2)?.36:.44;if(data.weather==='Cloudy')ambient-=.07;if(data.weather==='Rainy')ambient-=.12;if(data.weather==='Stormy')ambient-=.19;gl.uniform1f(u.ambient,Math.max(.2,ambient));gl.drawArrays(gl.TRIANGLES,0,vertexCount);if(!webglVerified&&frame%3===0)verifyWebGLFrame(sky);
   }
 
   function toast(message){const el=$('toast');el.textContent=message;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2300);}
