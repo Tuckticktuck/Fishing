@@ -76,13 +76,31 @@
       vWorld=p; vColor=aColor; vNormal=aNormal; gl_Position=uVP*vec4(p,1.0); }
   `;
   const fragmentShader = `
-    precision mediump float; varying vec3 vColor; varying vec3 vNormal; varying vec3 vWorld; varying float vWave;
+    precision mediump float;
+    varying vec3 vColor; varying vec3 vNormal; varying vec3 vWorld; varying float vWave;
     uniform vec3 uCamera; uniform vec3 uSky; uniform float uTime; uniform float uWeather; uniform float uAmbient;
-    void main(){ vec3 n=normalize(vNormal); vec3 light=normalize(vec3(-0.42,0.86,0.31)); float diffuse=abs(dot(n,light));
-      float ambient=uAmbient; float shade=ambient+diffuse*0.48; vec3 col=vColor*shade;
-      if(vWave>0.5){ float ripple=sin(vWorld.x*1.7+uTime*1.4)*cos(vWorld.z*1.3-uTime)*0.045; col += vec3(0.12,0.22,0.21)*ripple; col += vec3(0.025,0.05,0.045); }
-      float dist=length(vWorld-uCamera); float fog=smoothstep(35.0,78.0,dist); col=mix(col,uSky,fog*0.8);
-      gl_FragColor=vec4(col,1.0); }
+    void main(){
+      vec3 n=normalize(vNormal);
+      vec3 light=normalize(vec3(-0.42,0.86,0.31));
+      float diffuse=abs(dot(n,light));
+      float shade=uAmbient+diffuse*0.43;
+      vec3 col=vColor*shade;
+      float grain=sin(vWorld.x*5.7+sin(vWorld.z*3.1))*sin(vWorld.z*6.3-vWorld.x*1.8);
+      col*=1.0+grain*0.018;
+      if(vWave>0.5){
+        float ripple=sin(vWorld.x*1.7+uTime*1.4)*cos(vWorld.z*1.3-uTime)*0.055;
+        float longWave=sin(vWorld.x*.42+vWorld.z*.31+uTime*.8)*.025;
+        vec3 viewDir=normalize(uCamera-vWorld);
+        float highlight=pow(max(dot(reflect(-light,n),viewDir),0.0),22.0);
+        col+=vec3(0.12,0.22,0.21)*ripple+vec3(0.025,0.05,0.045);
+        col+=vec3(.035,.075,.07)*(longWave+highlight*.8);
+      }
+      float dist=length(vWorld-uCamera);
+      float fog=smoothstep(42.0,92.0,dist);
+      col=mix(col,uSky,fog*.72);
+      col=pow(max(col,vec3(0.0)),vec3(.96));
+      gl_FragColor=vec4(col,1.0);
+    }
   `;
   let program, buffer, vertexCount=0, u={};
   const mesh=[];
@@ -146,10 +164,29 @@
   }
   function roofPanel(a,b,c,d,color){quad(a,b,c,d,color);}
   function addTree(x,z,s=1,tint=0){
-    cylinder(x,0.05,z,.20*s,1.8*s,'#805b43',7);
-    const greens=['#477a5c','#568864','#638d68','#3f7058']; const g=greens[tint%greens.length];
-    sphere(x,2.25*s,z,.98*s,g,9,6,[1,1.05,1]);sphere(x-.48*s,1.85*s,z+.08*s,.62*s,g,8,5);sphere(x+.42*s,1.95*s,z-.12*s,.67*s,g,8,5);
-    sphere(x,2.75*s,z,.54*s, tint%2?'#739b70':'#6a966d',8,5);
+    const greens=['#3d7156','#477d5c','#527f5a','#37694f','#5c8960'];
+    const g=greens[tint%greens.length];
+    cylinder(x,0.04,z,.22*s,2.05*s,'#76523b',10);
+    cylinder(x,.02,z,.31*s,.24*s,'#896448',10);
+    if(tint%3!==1){
+      cone(x,1.05*s,z,1.12*s,2.05*s,g,11);
+      cone(x,1.85*s,z,.88*s,1.8*s,greens[(tint+1)%greens.length],11);
+      cone(x,2.55*s,z,.61*s,1.45*s,greens[(tint+2)%greens.length],10);
+    }else{
+      sphere(x,2.35*s,z,.96*s,g,12,8,[1.08,1,.96]);
+      sphere(x-.58*s,2.0*s,z+.12*s,.66*s,greens[(tint+1)%greens.length],10,7);
+      sphere(x+.55*s,2.12*s,z-.16*s,.69*s,greens[(tint+2)%greens.length],10,7);
+      sphere(x,2.92*s,z,.57*s,'#739b70',9,6);
+    }
+    sphere(x-.28*s,2.55*s,z+.48*s,.19*s,'#83a875',7,4,[1,.55,.8]);
+  }
+  function addGrass(x,z,scale=1,tint=0){
+    const shades=['#76945d','#8aa36a','#638653','#9aaa70'];
+    const color=shades[tint%shades.length];
+    for(let i=0;i<3;i++){
+      const ox=(i-1)*.11*scale,oz=((i%2)?-.07:.07)*scale;
+      cone(x+ox,.02,z+oz,.055*scale,.28*scale+(i%2)*.09*scale,color,5);
+    }
   }
   function addRock(x,z,s=1){sphere(x,.18*s,z,.46*s,'#89978a',8,5,[1.35,.56,1]);}
   function buildWorld(){
@@ -207,8 +244,24 @@
     [[-13,0,.8],[-11,-1,.6],[-2,0,.7],[6,-1,.8],[11,-2,.65],[13,5,.8],[-14,7,.8]].forEach(p=>addRock(p[0],p[1],p[2]));
     // fence near back of the village
     for(let x=-16;x<-11;x+=1.7){box(x,.52,10,.12,1,.12,'#987653');}box(-13.5,.72,10,5.2,.12,.12,'#b08b60');
-    // A few flowers and grass clumps along the path
-    for(let i=0;i<18;i++){const x=-5+(i%6)*1.9,z=2+Math.floor(i/6)*2.1;if(Math.abs(x)<4)continue; sphere(x,.14,z,.10,i%2?'#e5c77c':'#e1d8ad',6,4,[1,.35,1]);}
+    // Layered grass tufts and wildflowers break up the broad, flat ground.
+    for(let i=0;i<190;i++){
+      const x=-23+((i*73)%457)/10,z=-22+((i*137)%390)/10;
+      if((x>-11.5&&x<-4.5&&z>.5&&z<6)||(x>5&&x<11&&z>.5&&z<6)||(x>1.5&&x<4.5&&z>-14&&z<-.8))continue;
+      if(z<-2.3)continue;
+      addGrass(x,z,.55+((i*19)%10)/12,i%4);
+    }
+    for(let i=0;i<34;i++){
+      const x=-17+((i*29)%330)/10,z=1+((i*17)%145)/10;
+      if(Math.abs(x)<4.8&&z<8)continue;
+      sphere(x,.13,z,.075,i%3?'#e7d08b':'#e3b9a0',7,4,[1,.45,1]);
+    }
+    // Distant soft cloud banks give the horizon scale and atmosphere.
+    for(let i=0;i<7;i++){
+      const x=-25+i*8.2,y=8.8+(i%3)*.7,z=-31-(i%2)*2;
+      sphere(x,y,z,2.5+(i%3)*.5,'#d5e1d5',10,6,[1.9,.38,.45]);
+      sphere(x+1.5,y+.45,z-.15,1.8,'#e2e8d9',9,5,[1.5,.42,.5]);
+    }
   }
 
   function compile(type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;}
