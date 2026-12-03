@@ -82,8 +82,8 @@
     void main(){
       vec3 n=normalize(vNormal);
       vec3 light=normalize(vec3(-0.42,0.86,0.31));
-      float diffuse=abs(dot(n,light));
-      float shade=uAmbient+diffuse*0.36;
+      if(!gl_FrontFacing)n=-n; float diffuse=max(dot(n,light),0.0);
+      float shade=uAmbient+diffuse*0.62;
       vec3 col=vColor*shade;
       float grain=sin(vWorld.x*5.7+sin(vWorld.z*3.1))*sin(vWorld.z*6.3-vWorld.x*1.8);
       col*=1.0+grain*0.018;
@@ -432,14 +432,16 @@
     }
     projected.sort((a,b)=>b.depth-a.depth);
     const light=[-.42,.86,.31];
-    let ambient=night?.28:hour<7||hour>18.2?.36:.44;
+    let ambient=night?.24:hour<7||hour>18.2?.31:.37;
     if(data.weather==='Cloudy')ambient-=.07;
     if(data.weather==='Rainy')ambient-=.12;
     if(data.weather==='Stormy')ambient-=.19;
     for(const item of projected){
       const tri=item.tri,n=tri.normal;
-      const diffuse=Math.abs(n[0]*light[0]+n[1]*light[1]+n[2]*light[2]);
-      const shade=ambient+diffuse*.36;
+      const vx=player.x-tri.center[0],vy=(player.y+1.62)-tri.center[1],vz=player.z-tri.center[2];
+      const faceSign=(n[0]*vx+n[1]*vy+n[2]*vz)>=0?1:-1;
+      const diffuse=Math.max(0,(n[0]*light[0]+n[1]*light[1]+n[2]*light[2])*faceSign);
+      const shade=ambient+diffuse*.62;
       const fog=Math.max(0,Math.min(1,(item.depth-35)/43))*.8;
       let r=tri.color[0]*shade,g=tri.color[1]*shade,b=tri.color[2]*shade;
       if(tri.wave){
@@ -499,7 +501,7 @@
     const hour=data.time;let sky=hour<5.5||hour>20.1?[.15,.25,.30]:hour<7||hour>18.2?[.62,.53,.39]:[.57,.75,.77];
     if(data.weather==='Rainy'){sky=sky.map(v=>v*.82);} if(data.weather==='Stormy'){sky=sky.map(v=>v*.59);}
     gl.clearColor(...sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-    gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform1f(u.time,time);gl.uniform3fv(u.camera,eye);gl.uniform3fv(u.sky,sky);gl.uniform1f(u.weather,data.weather==='Stormy'?1:data.weather==='Rainy'?.5:0);let ambient=(hour<5.5||hour>20.1)?.28:(hour<7||hour>18.2)?.36:.44;if(data.weather==='Cloudy')ambient-=.07;if(data.weather==='Rainy')ambient-=.12;if(data.weather==='Stormy')ambient-=.19;gl.uniform1f(u.ambient,Math.max(.2,ambient));gl.drawArrays(gl.TRIANGLES,0,vertexCount);if(!webglVerified&&frame%3===0)verifyWebGLFrame(sky);
+    gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform1f(u.time,time);gl.uniform3fv(u.camera,eye);gl.uniform3fv(u.sky,sky);gl.uniform1f(u.weather,data.weather==='Stormy'?1:data.weather==='Rainy'?.5:0);let ambient=(hour<5.5||hour>20.1)?.24:(hour<7||hour>18.2)?.31:.37;if(data.weather==='Cloudy')ambient-=.07;if(data.weather==='Rainy')ambient-=.12;if(data.weather==='Stormy')ambient-=.19;gl.uniform1f(u.ambient,Math.max(.2,ambient));gl.drawArrays(gl.TRIANGLES,0,vertexCount);if(!webglVerified&&frame%3===0)verifyWebGLFrame(sky);
   }
 
   function toast(message){const el=$('toast');el.textContent=message;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2300);}
