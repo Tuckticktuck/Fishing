@@ -195,7 +195,7 @@
     const greens=['#315f48','#3e7152','#4a7c57','#386b4c','#59885d'];
     const g=greens[tint%greens.length];
     // Low, soft shadow and tapered trunk give trees a clearer footing and scale.
-    sphere(x,.012,z,.94*s,.42*s,'#405f48',10,4,[1.25,.035,.95]);
+    sphere(x,-.084,z,.94*s,'#405f48',10,4,[1.25,.035,.95]);
     cylinder(x,.04,z,.22*s,2.0*s,'#765039',11);
     cylinder(x,.02,z,.30*s,.25*s,'#896447',11);
     if(tint%3!==1){
