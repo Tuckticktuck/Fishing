@@ -535,14 +535,33 @@
   window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyE'&&!e.repeat)interact();if(e.code==='Space'&&!e.repeat&&playing&&!fishing&&!panelOpen&&player.grounded){player.vy=6.2;player.grounded=false;}if(e.code==='ControlLeft'||e.code==='ControlRight')player.crouch=true;if(e.code==='Escape'){if(panelOpen)closePanel();else if(fishing)closeFishing();}});
   window.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ControlLeft'||e.code==='ControlRight')player.crouch=false;});
   const gameSurface=$('game-shell');
-  const isGameControl=target=>!!target.closest('.topbar,.left-rail,.right-rail,.touch-actions,.joystick,.activity-panel,.modal-layer,.welcome-screen,.interaction-prompt,button,a,input,select,textarea');
+  const isGameControl=target=>!!(target&&target.closest&&target.closest('.topbar,.left-rail,.right-rail,.touch-actions,.joystick,.activity-panel,.modal-layer,.welcome-screen,.interaction-prompt,button,a,input,select,textarea'));
+  // Desktop: drag with a mouse when pointer lock is unavailable; otherwise use pointer lock.
   gameSurface.addEventListener('click',()=>{if(playing&&!matchMedia('(pointer:coarse)').matches&&!document.pointerLockElement&&!panelOpen&&!fishing){try{gameSurface.requestPointerLock();}catch(_){}}});
   document.addEventListener('mousemove',e=>{if(document.pointerLockElement===gameSurface&&playing&&!panelOpen&&!fishing)look(e.movementX,e.movementY);});
-  // Listen on the game shell rather than the WebGL canvas: the canvas is hidden
-  // when the software renderer is active, so canvas-only drag handlers stop working.
-  gameSurface.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&playing&&!panelOpen&&!fishing&&!isGameControl(e.target)){cameraDrag.active=true;cameraDrag.x=e.clientX;cameraDrag.y=e.clientY;cameraDrag.id=e.pointerId;try{gameSurface.setPointerCapture(e.pointerId);}catch(_){}}});
-  gameSurface.addEventListener('pointermove',e=>{if(cameraDrag.active&&e.pointerId===cameraDrag.id&&playing&&!panelOpen&&!fishing){const dx=e.clientX-cameraDrag.x,dy=e.clientY-cameraDrag.y;cameraDrag.x=e.clientX;cameraDrag.y=e.clientY;look(dx,dy);}});
-  function endDrag(e){if(e.pointerId===cameraDrag.id)cameraDrag.active=false;}gameSurface.addEventListener('pointerup',endDrag);gameSurface.addEventListener('pointercancel',endDrag);gameSurface.addEventListener('lostpointercapture',endDrag);
+  let activeLookPointer=null;
+  gameSurface.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'){if(playing&&!panelOpen&&!fishing&&!isGameControl(e.target)){activeLookPointer=e.pointerId;cameraDrag.active=true;cameraDrag.x=e.clientX;cameraDrag.y=e.clientY;}} 
+    else if(playing&&!panelOpen&&!fishing&&!isGameControl(e.target)){activeLookPointer=e.pointerId;cameraDrag.active=true;cameraDrag.x=e.clientX;cameraDrag.y=e.clientY;try{gameSurface.setPointerCapture(e.pointerId);}catch(_){}}
+  });
+  gameSurface.addEventListener('pointermove',e=>{if(cameraDrag.active&&e.pointerId===activeLookPointer&&playing&&!panelOpen&&!fishing){const dx=e.clientX-cameraDrag.x,dy=e.clientY-cameraDrag.y;cameraDrag.x=e.clientX;cameraDrag.y=e.clientY;look(dx,dy);}});
+  function endLookPointer(e){if(e.pointerId===activeLookPointer){cameraDrag.active=false;activeLookPointer=null;}}
+  gameSurface.addEventListener('pointerup',endLookPointer);gameSurface.addEventListener('pointercancel',endLookPointer);gameSurface.addEventListener('lostpointercapture',endLookPointer);
+  // iOS Safari fallback: native touch events are more reliable than pointer capture
+  // when the game is embedded in a browser viewport with floating overlays.
+  let activeTouchId=null,lastTouchX=0,lastTouchY=0;
+  gameSurface.addEventListener('touchstart',e=>{
+    if(!playing||panelOpen||fishing||isGameControl(e.target)||!e.changedTouches.length)return;
+    const t=e.changedTouches[0];activeTouchId=t.identifier;lastTouchX=t.clientX;lastTouchY=t.clientY;
+    cameraDrag.active=true;
+  },{passive:false});
+  gameSurface.addEventListener('touchmove',e=>{
+    if(activeTouchId===null||!playing||panelOpen||fishing)return;
+    const t=Array.from(e.changedTouches).find(x=>x.identifier===activeTouchId);if(!t)return;
+    e.preventDefault();look(t.clientX-lastTouchX,t.clientY-lastTouchY);lastTouchX=t.clientX;lastTouchY=t.clientY;
+  },{passive:false});
+  function endLookTouch(e){if(activeTouchId===null)return;if(Array.from(e.changedTouches).some(x=>x.identifier===activeTouchId)){activeTouchId=null;cameraDrag.active=false;}}
+  gameSurface.addEventListener('touchend',endLookTouch,{passive:true});gameSurface.addEventListener('touchcancel',endLookTouch,{passive:true});
   const joystick=$('joystick'),knob=$('joystick-knob');let stickId=null;
   joystick.addEventListener('pointerdown',e=>{stickId=e.pointerId;joystick.setPointerCapture(stickId);moveStick(e);});
   joystick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e);});
