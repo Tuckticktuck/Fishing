@@ -3,25 +3,37 @@
 
   const $ = (id) => document.getElementById(id);
   const canvas = $('world');
-  let gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
-  let fallbackCanvas = null, fallbackCtx = null, rendererFallback = false;
+  let gl = null;
+  try {
+    gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+      || canvas.getContext('experimental-webgl');
+  } catch (error) {
+    console.warn('Tidebound: WebGL context creation failed.', error);
+  }
+  let fallbackCanvas = null, fallbackCtx = null, fallbackTriangles = null;
+  let rendererFallback = false, webglVerified = false, webglChecks = 0, fallbackLastDraw = 0;
   function activateFallback(reason) {
     if (rendererFallback) return;
     rendererFallback = true;
-    console.warn('Tidebound: switching to compatibility renderer.', reason || '');
+    console.warn('Tidebound: switching to software 3D renderer.', reason || '');
     fallbackCanvas = document.createElement('canvas');
-    fallbackCanvas.setAttribute('aria-label', 'Illustrated view of Willow Lake fishing village');
-    fallbackCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:0;';
+    fallbackCanvas.setAttribute('aria-label', 'Rendered 3D view of Willow Lake fishing village');
+    fallbackCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1;';
     $('game-shell').insertBefore(fallbackCanvas, $('game-shell').firstChild);
-    fallbackCtx = fallbackCanvas.getContext('2d');
+    try { fallbackCtx = fallbackCanvas.getContext('2d', { alpha: false }); } catch (_) { fallbackCtx = null; }
     canvas.style.display = 'none';
+    if (typeof createFallbackTriangles === 'function') fallbackTriangles = createFallbackTriangles();
     if (!fallbackCtx) {
       const notice = document.createElement('div');
-      notice.textContent = 'Your browser could not start the 3D graphics view. Try opening this game in Safari or Chrome.';
-      notice.style.cssText = 'position:absolute;inset:20% 8%;z-index:20;color:#fff;font:600 16px system-ui;text-align:center;';
+      notice.textContent = 'The graphics renderer could not start. Try opening this game in Safari or Chrome.';
+      notice.style.cssText = 'position:absolute;inset:20% 8%;z-index:22;color:#fff;font:600 16px system-ui;text-align:center;';
       $('game-shell').appendChild(notice);
     }
   }
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    activateFallback('The browser lost the WebGL graphics context.');
+  });
   const SAVE_KEY = 'tidebound_village_save_v2';
   const FISH = [
     { id:'bluegill', name:'Bluegill', emoji:'🐟', rarity:'Common', min:0.2, max:1.1, base:5, habitat:'Quiet lake edges', times:['Morning','Afternoon'] },
@@ -101,6 +113,37 @@
   }
   function cylinder(x,y,z,r,h,color,seg=9){for(let i=0;i<seg;i++){const a=i*2*Math.PI/seg,b=(i+1)*2*Math.PI/seg;const p1=[x+Math.cos(a)*r,y,z+Math.sin(a)*r],p2=[x+Math.cos(b)*r,y,z+Math.sin(b)*r],p3=[p2[0],y+h,p2[2]],p4=[p1[0],y+h,p1[2]];quad(p1,p2,p3,p4,color);addTri([x,y+h,z],p3,p4,color);addTri([x,y,z],p2,p1,color);}}
   function cone(x,y,z,r,h,color,seg=8){for(let i=0;i<seg;i++){const a=i*2*Math.PI/seg,b=(i+1)*2*Math.PI/seg;addTri([x,y+h,z],[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],color);}}
+  function createFallbackTriangles(){
+    const triangles=[];
+    for(let i=0;i+29<mesh.length;i+=30){
+      const a=[mesh[i],mesh[i+1],mesh[i+2]];
+      const b=[mesh[i+10],mesh[i+11],mesh[i+12]];
+      const c=[mesh[i+20],mesh[i+21],mesh[i+22]];
+      const normal=[
+        (mesh[i+3]+mesh[i+13]+mesh[i+23])/3,
+        (mesh[i+4]+mesh[i+14]+mesh[i+24])/3,
+        (mesh[i+5]+mesh[i+15]+mesh[i+25])/3
+      ];
+      const nl=Math.hypot(normal[0],normal[1],normal[2])||1;
+      normal[0]/=nl;normal[1]/=nl;normal[2]/=nl;
+      triangles.push({
+        points:[a,b,c],
+        color:[
+          (mesh[i+6]+mesh[i+16]+mesh[i+26])/3,
+          (mesh[i+7]+mesh[i+17]+mesh[i+27])/3,
+          (mesh[i+8]+mesh[i+18]+mesh[i+28])/3
+        ],
+        normal,
+        wave:mesh[i+9]>.5||mesh[i+19]>.5||mesh[i+29]>.5,
+        center:[
+          (a[0]+b[0]+c[0])/3,
+          (a[1]+b[1]+c[1])/3,
+          (a[2]+b[2]+c[2])/3
+        ]
+      });
+    }
+    return triangles;
+  }
   function roofPanel(a,b,c,d,color){quad(a,b,c,d,color);}
   function addTree(x,z,s=1,tint=0){
     cylinder(x,0.05,z,.20*s,1.8*s,'#805b43',7);
@@ -200,50 +243,132 @@
   function cameraForward(){const cp=Math.cos(player.pitch);return [Math.sin(player.yaw)*cp,Math.sin(player.pitch),-Math.cos(player.yaw)*cp];}
   function renderFallback(now) {
     if (!fallbackCtx) return;
-    const dpr=Math.min(window.devicePixelRatio||1,data.options.quality==='performance'?1:1.5);
-    const w=Math.max(1,Math.floor(fallbackCanvas.clientWidth*dpr)),h=Math.max(1,Math.floor(fallbackCanvas.clientHeight*dpr));
+    // A lightweight software perspective renderer draws the exact same 3D mesh as WebGL.
+    // It is deliberately capped on mobile so a blocked GPU never leaves a blank screen.
+    if (now-fallbackLastDraw < 38) return;
+    fallbackLastDraw=now;
+    const dpr=Math.min(window.devicePixelRatio||1,data.options.quality==='performance'?.8:1.05);
+    const w=Math.max(1,Math.floor(fallbackCanvas.clientWidth*dpr));
+    const h=Math.max(1,Math.floor(fallbackCanvas.clientHeight*dpr));
     if(fallbackCanvas.width!==w||fallbackCanvas.height!==h){fallbackCanvas.width=w;fallbackCanvas.height=h;}
-    const c=fallbackCtx; c.setTransform(dpr,0,0,dpr,0,0);
-    const W=w/dpr,H=h/dpr,t=now*.001,night=data.time<5.5||data.time>20.1;
-    const sky=c.createLinearGradient(0,0,0,H*.68);
-    sky.addColorStop(0,night?'#172e3c':data.weather==='Stormy'?'#687b7d':data.weather==='Rainy'?'#91a9a7':'#83c0cc');
-    sky.addColorStop(1,night?'#526b70':data.weather==='Stormy'?'#a2aaa0':'#e3d9b9');
-    c.fillStyle=sky;c.fillRect(0,0,W,H);
-    const sunX=W*(.76+Math.sin(data.time/24*Math.PI*2)*.08),sunY=H*(night?.19:.22);
-    c.beginPath();c.arc(sunX,sunY,night?17:30,0,Math.PI*2);c.fillStyle=night?'#e6e6d2':'#f6d99a';c.fill();
-    c.fillStyle=night?'#637b78':'#819e7c';
-    c.beginPath();c.moveTo(0,H*.51);for(let i=0;i<=12;i++){const x=W*i/12,y=H*(.39+Math.sin(i*1.7+player.yaw*.3)*.045);c.lineTo(x,y);}c.lineTo(W,H*.65);c.lineTo(0,H*.65);c.fill();
-    const water=c.createLinearGradient(0,H*.48,0,H*.83);water.addColorStop(0,'#5a9b9a');water.addColorStop(1,'#326b70');
-    c.fillStyle=water;c.fillRect(0,H*.51,W,H*.33);
-    c.strokeStyle='rgba(214,232,207,.26)';c.lineWidth=1;
-    for(let i=0;i<20;i++){const y=H*(.54+i*.014),shift=(t*16+i*31)%W;c.beginPath();c.moveTo(shift-W*.12,y);c.lineTo(shift+W*.12,y);c.stroke();}
-    c.fillStyle='#75946f';c.fillRect(0,H*.80,W,H*.20);
-    // Dock extends from the foreground into Willow Lake.
-    const dockX=W*.51+Math.sin(player.yaw)*W*.16;
-    c.fillStyle='#785b40';c.beginPath();c.moveTo(dockX-W*.11,H);c.lineTo(dockX-W*.045,H*.58);c.lineTo(dockX+W*.045,H*.58);c.lineTo(dockX+W*.13,H);c.closePath();c.fill();
-    c.strokeStyle='#c39a69';c.lineWidth=3;
-    for(let i=0;i<10;i++){const p=i/10,y=H*(.60+p*.40),half=W*(.05+p*.08);c.beginPath();c.moveTo(dockX-half,y);c.lineTo(dockX+half,y);c.stroke();}
-    // Shoreline trees frame the view and provide depth cues.
-    function tree(x,base,scale,color){c.fillStyle='#73563e';c.fillRect(x-4*scale,base-45*scale,8*scale,48*scale);c.fillStyle=color;c.beginPath();c.arc(x,base-58*scale,27*scale,0,Math.PI*2);c.arc(x-17*scale,base-43*scale,19*scale,0,Math.PI*2);c.arc(x+17*scale,base-43*scale,19*scale,0,Math.PI*2);c.fill();}
-    const shift=(player.yaw*W*.22)%W;
-    for(let i=0;i<12;i++){const x=((i/11)*W+shift+W)%W;const side=Math.min(x,W-x);const scale=.55+side/W*.8;tree(x,H*(.57+(i%3)*.035),scale,['#426f57','#527d5b','#62865f'][i%3]);}
-    // Market and equipment shed appear as recognizable village landmarks when facing back inland.
-    if(Math.cos(player.yaw)<-.15){
-      function building(x,y,bw,bh,roof){c.fillStyle='#e3d7bc';c.fillRect(x-bw/2,y-bh,bw,bh);c.fillStyle=roof;c.beginPath();c.moveTo(x-bw*.62,y-bh);c.lineTo(x,y-bh- bh*.42);c.lineTo(x+bw*.62,y-bh);c.closePath();c.fill();c.fillStyle='#527b75';c.fillRect(x-bw*.34,y-bh*.65,bw*.22,bh*.27);c.fillRect(x+bw*.12,y-bh*.65,bw*.22,bh*.27);}
-      building(W*.36,H*.74,W*.19,H*.25,'#315c57');building(W*.72,H*.76,W*.14,H*.21,'#96724f');
+    const c=fallbackCtx;c.setTransform(dpr,0,0,dpr,0,0);
+    const W=w/dpr,H=h/dpr,t=now*.001;
+    const hour=data.time,night=hour<5.5||hour>20.1;
+    let sky=night?[.09,.16,.21]:hour<7||hour>18.2?[.48,.49,.39]:[.52,.72,.75];
+    if(data.weather==='Cloudy')sky=sky.map(v=>v*.91);
+    if(data.weather==='Rainy')sky=sky.map(v=>v*.78);
+    if(data.weather==='Stormy')sky=sky.map(v=>v*.56);
+    const grad=c.createLinearGradient(0,0,0,H);
+    grad.addColorStop(0,night?'#172f40':data.weather==='Stormy'?'#687b7d':'#83bdc5');
+    grad.addColorStop(.58,night?'#415b68':data.weather==='Stormy'?'#9da9a3':'#d8d7b8');
+    grad.addColorStop(1,night?'#213c43':'#668b6c');
+    c.fillStyle=grad;c.fillRect(0,0,W,H);
+    const sunX=W*(.77+Math.sin(hour/24*Math.PI*2)*.06),sunY=H*(night?.20:.22);
+    const halo=c.createRadialGradient(sunX,sunY,2,sunX,sunY,night?62:105);
+    halo.addColorStop(0,night?'rgba(224,235,224,.22)':'rgba(255,232,175,.48)');
+    halo.addColorStop(1,'rgba(255,232,175,0)');
+    c.fillStyle=halo;c.fillRect(sunX-110,sunY-110,220,220);
+    c.beginPath();c.arc(sunX,sunY,night?17:28,0,Math.PI*2);
+    c.fillStyle=night?'#e2e8d7':'#f6dda1';c.fill();
+
+    const triangles=fallbackTriangles||(fallbackTriangles=createFallbackTriangles());
+    const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
+    const sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
+    const eyeY=player.y+1.62-(player.crouch?.45:0);
+    const focal=H*.82;
+    function project(point,wave){
+      let py=point[1];
+      if(wave)py+=Math.sin(point[0]*.75+t*1.15)*.035+Math.cos(point[2]*.55+t*.8)*.026;
+      const dx=point[0]-player.x,dy=py-eyeY,dz=point[2]-player.z;
+      const depth=dx*sy*cp+dy*sp-dz*cy*cp;
+      if(depth<=.16)return null;
+      const right=dx*cy+dz*sy;
+      const up=-dx*sy*sp+dy*cp+dz*cy*sp;
+      const scale=focal/depth;
+      return {x:W*.5+right*scale,y:H*.5-up*scale,z:depth};
     }
-    if(data.weather==='Rainy'||data.weather==='Stormy'){c.strokeStyle='rgba(235,244,240,.32)';c.lineWidth=1;for(let i=0;i<70;i++){const x=(i*97+t*120)%W,y=(i*53+t*260)%(H*.82);c.beginPath();c.moveTo(x,y);c.lineTo(x-5,y+13);c.stroke();}}
-    if(night){c.fillStyle='rgba(12,28,43,.30)';c.fillRect(0,0,W,H);}
+    const projected=[];
+    for(let i=0;i<triangles.length;i++){
+      const tri=triangles[i];
+      const p0=project(tri.points[0],tri.wave);
+      const p1=project(tri.points[1],tri.wave);
+      const p2=project(tri.points[2],tri.wave);
+      if(!p0||!p1||!p2)continue;
+      const depth=(p0.z+p1.z+p2.z)/3;
+      if(depth>105)continue;
+      const minX=Math.min(p0.x,p1.x,p2.x),maxX=Math.max(p0.x,p1.x,p2.x);
+      const minY=Math.min(p0.y,p1.y,p2.y),maxY=Math.max(p0.y,p1.y,p2.y);
+      if(maxX< -W*.2||minX>W*1.2||maxY< -H*.3||minY>H*1.3)continue;
+      projected.push({tri,points:[p0,p1,p2],depth});
+    }
+    projected.sort((a,b)=>b.depth-a.depth);
+    const light=[-.42,.86,.31];
+    let ambient=night?.30:hour<7||hour>18.2?.43:.58;
+    if(data.weather==='Cloudy')ambient-=.07;
+    if(data.weather==='Rainy')ambient-=.12;
+    if(data.weather==='Stormy')ambient-=.19;
+    for(const item of projected){
+      const tri=item.tri,n=tri.normal;
+      const diffuse=Math.abs(n[0]*light[0]+n[1]*light[1]+n[2]*light[2]);
+      const shade=ambient+diffuse*.48;
+      const fog=Math.max(0,Math.min(1,(item.depth-35)/43))*.8;
+      let r=tri.color[0]*shade,g=tri.color[1]*shade,b=tri.color[2]*shade;
+      if(tri.wave){
+        const shimmer=Math.sin(tri.center[0]*1.7+t*1.4)*Math.cos(tri.center[2]*1.3-t)*.045;
+        r+=.12*shimmer+.012;g+=.22*shimmer+.026;b+=.21*shimmer+.024;
+      }
+      r=r*(1-fog)+sky[0]*fog;g=g*(1-fog)+sky[1]*fog;b=b*(1-fog)+sky[2]*fog;
+      const rr=Math.max(0,Math.min(255,Math.round(r*255)));
+      const gg=Math.max(0,Math.min(255,Math.round(g*255)));
+      const bb=Math.max(0,Math.min(255,Math.round(b*255)));
+      c.fillStyle='rgb('+rr+','+gg+','+bb+')';
+      c.beginPath();c.moveTo(item.points[0].x,item.points[0].y);
+      c.lineTo(item.points[1].x,item.points[1].y);
+      c.lineTo(item.points[2].x,item.points[2].y);c.closePath();c.fill();
+    }
+    if(data.weather==='Rainy'||data.weather==='Stormy'){
+      c.strokeStyle='rgba(235,244,240,.28)';c.lineWidth=1;
+      const count=data.weather==='Stormy'?90:54;
+      for(let i=0;i<count;i++){
+        const x=(i*97+t*145)%W,y=(i*53+t*255)%(H*.9);
+        c.beginPath();c.moveTo(x,y);c.lineTo(x-5,y+14);c.stroke();
+      }
+    }
+    const vignette=c.createRadialGradient(W*.5,H*.48,H*.18,W*.5,H*.48,H*.82);
+    vignette.addColorStop(0,'rgba(10,30,32,0)');
+    vignette.addColorStop(1,'rgba(9,29,32,.30)');
+    c.fillStyle=vignette;c.fillRect(0,0,W,H);
+  }
+  function verifyWebGLFrame(sky){
+    if(webglVerified||rendererFallback||!gl)return;
+    try{
+      if(gl.isContextLost&&gl.isContextLost()){activateFallback('WebGL context was lost before the scene appeared.');return;}
+      const clear=sky.map(v=>Math.round(v*255));
+      const samples=[[.5,.15],[.5,.28],[.25,.18],[.75,.18],[.35,.34],[.65,.34]];
+      const pixel=new Uint8Array(4);let scenePixelFound=false;
+      for(const sample of samples){
+        const x=Math.max(0,Math.min(canvas.width-1,Math.floor(canvas.width*sample[0])));
+        const y=Math.max(0,Math.min(canvas.height-1,Math.floor(canvas.height*sample[1])));
+        gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        const difference=Math.abs(pixel[0]-clear[0])+Math.abs(pixel[1]-clear[1])+Math.abs(pixel[2]-clear[2]);
+        if(difference>18){scenePixelFound=true;break;}
+      }
+      if(scenePixelFound){
+        webglVerified=true;canvas.style.opacity='1';return;
+      }
+      webglChecks++;
+      if(webglChecks>=5)activateFallback('WebGL initialized but did not produce visible scene pixels.');
+    }catch(error){activateFallback('Could not verify the WebGL scene: '+error);}
   }
   function render(now){
     if(rendererFallback){renderFallback(now);return;}
-    if(!gl||!program){activateFallback('Renderer was not initialized');renderFallback(now);return;}
+    if(!gl||!program||(gl.isContextLost&&gl.isContextLost())){activateFallback('Renderer was not initialized or the WebGL context was lost');renderFallback(now);return;}
     resize();const time=now*.001;const f=cameraForward(),eye=[player.x,player.y+1.62-(player.crouch?.45:0),player.z],target=[eye[0]+f[0],eye[1]+f[1],eye[2]+f[2]];
     const proj=perspective(Math.PI/2.75,canvas.width/canvas.height,.08,110),view=lookAt(eye,target,[0,1,0]),vp=multiply(proj,view);
     const hour=data.time;let sky=hour<5.5||hour>20.1?[.15,.25,.30]:hour<7||hour>18.2?[.62,.53,.39]:[.57,.75,.77];
     if(data.weather==='Rainy'){sky=sky.map(v=>v*.82);} if(data.weather==='Stormy'){sky=sky.map(v=>v*.59);}
     gl.clearColor(...sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-    gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform1f(u.time,time);gl.uniform3fv(u.camera,eye);gl.uniform3fv(u.sky,sky);gl.uniform1f(u.weather,data.weather==='Stormy'?1:data.weather==='Rainy'?.5:0);let ambient=(hour<5.5||hour>20.1)?.30:(hour<7||hour>18.2)?.43:.58;if(data.weather==='Cloudy')ambient-=.07;if(data.weather==='Rainy')ambient-=.12;if(data.weather==='Stormy')ambient-=.19;gl.uniform1f(u.ambient,Math.max(.2,ambient));gl.drawArrays(gl.TRIANGLES,0,vertexCount);
+    gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform1f(u.time,time);gl.uniform3fv(u.camera,eye);gl.uniform3fv(u.sky,sky);gl.uniform1f(u.weather,data.weather==='Stormy'?1:data.weather==='Rainy'?.5:0);let ambient=(hour<5.5||hour>20.1)?.30:(hour<7||hour>18.2)?.43:.58;if(data.weather==='Cloudy')ambient-=.07;if(data.weather==='Rainy')ambient-=.12;if(data.weather==='Stormy')ambient-=.19;gl.uniform1f(u.ambient,Math.max(.2,ambient));gl.drawArrays(gl.TRIANGLES,0,vertexCount);if(!webglVerified&&frame%3===0)verifyWebGLFrame(sky);
   }
 
   function toast(message){const el=$('toast');el.textContent=message;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2300);}
@@ -429,12 +554,18 @@
     try { render(now); } catch (error) { console.error('Tidebound render error:', error); activateFallback(error); renderFallback(now); } requestAnimationFrame(tick);
   }
 
-  buildWorld();
-  if(initGL()){
-    updateHUD();$('touch-controls').style.display=matchMedia('(pointer:coarse)').matches?'block':'none';
-    if(data.started){$('welcome-screen').hidden=true;playing=true;updateInteraction();}
-    requestAnimationFrame(tick);
+  try { buildWorld(); } catch(error) {
+    console.error('Tidebound world construction failed:',error);
+    activateFallback('The village geometry could not be completed.');
   }
+  if(!rendererFallback){
+    try { if(!initGL())activateFallback('The graphics renderer did not initialize.'); }
+    catch(error){console.error('Tidebound renderer startup failed:',error);activateFallback(error);}
+  }
+  updateHUD();
+  $('touch-controls').style.display=matchMedia('(pointer:coarse)').matches?'block':'none';
+  if(data.started){$('welcome-screen').hidden=true;playing=true;updateInteraction();}
+  requestAnimationFrame(tick);
   window.addEventListener('pointerdown',()=>{if(playing&&!audioCtx)startAmbientAudio();},{once:true});
   window.addEventListener('beforeunload',save);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
