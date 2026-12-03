@@ -397,7 +397,9 @@
     try{
       if(gl.isContextLost&&gl.isContextLost()){activateFallback('WebGL context was lost before the scene appeared.');return;}
       const clear=sky.map(v=>Math.round(v*255));
-      const samples=[[.5,.15],[.5,.28],[.25,.18],[.75,.18],[.35,.34],[.65,.34]];
+      // Sample the lower and middle viewport as well as the horizon. Sky-only
+      // samples can falsely classify a perfectly healthy WebGL scene as blank.
+      const samples=[[.5,.12],[.5,.24],[.5,.38],[.5,.52],[.5,.68],[.25,.42],[.75,.42],[.22,.62],[.78,.62],[.38,.78],[.62,.78]];
       const pixel=new Uint8Array(4);let scenePixelFound=false;
       for(const sample of samples){
         const x=Math.max(0,Math.min(canvas.width-1,Math.floor(canvas.width*sample[0])));
