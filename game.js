@@ -236,8 +236,7 @@
       sphere(x+.8,1.12,-29.8,2.45,'#819d73',10,6,[1.35,.58,.5]);
     }
     // Dense, subdivided water surface: the vertex shader can now animate real wave geometry.
-    gridPlane(-25,-32,25,-6,-.078,'#438d91',44,24,1);
-    gridPlane(-25,-6,25,-2,-.044,'#6da9a0',44,5,1);
+    plane(-25,-32,25,-2,-.078,'#438d91',1);
     // Sandy, irregular shoreline lip with a narrow wet-sand edge.
     box(0,-.02,-2.12,50,.12,.68,'#b8a77d');
     box(0,-.012,-1.72,48,.06,.16,'#8da18a');
@@ -300,13 +299,19 @@
     box(19.88,1.0,2.30,.27,.36,.04,'#a9c8b7');
     box(20.05,1.0,.25,.08,.55,.45,'#44665b');
     box(20.1,2.05,.0,.28,.78,.28,'#8c7252');
-    // wooden dock walkway and platform
-    box(3,-.005,-6.6,2.3,.28,9.3,'#926f4e');
-    for(let z=-2.5;z>-11.2;z-=.62)box(3,.145,z,2.34,.045,.52,((Math.abs(z*10)%2)<1)?'#b08a5e':'#a47b52');
-    for(const x of [1.88,4.12])for(const z of [-3.2,-5.9,-8.6,-11.1])cylinder(x,-.72,z,.12,1.7,'#76583e',7);
-    box(3,.0,-12.1,5.0,.32,3.3,'#977650');
-    for(let x=.65;x<5.4;x+=.62)box(x,.18,-12.1,.52,.045,3.25,'#b48e62');
-    for(const x of [.58,5.42])for(const z of [-10.7,-13.5])cylinder(x,-.7,z,.13,1.7,'#76583e',7);
+    // Wooden dock built as non-overlapping boards on a simple support frame.
+    for(let z=-2.45;z>-11.0;z-=.58){
+      box(3,.105,z,2.28,.12,.49,((Math.round(Math.abs(z)*10)%2)===0)?'#b08a5e':'#a47b52');
+    }
+    for(const x of [1.82,4.18])for(const z of [-3.0,-5.7,-8.4,-10.9]){
+      cylinder(x,-.72,z,.13,1.75,'#76583e',8);
+      box(x,.12,z,.20,.18,.20,'#79583d');
+    }
+    // Wider end platform uses individual boards rather than a coplanar overlay.
+    for(let x=.58;x<5.42;x+=.62)box(x,.105,-12.0,.53,.12,3.05,'#b48e62');
+    for(const x of [.48,5.52])for(const z of [-10.65,-13.35])cylinder(x,-.7,z,.14,1.7,'#76583e',8);
+    // Cross-bracing beneath the deck.
+    for(const z of [-3.0,-5.7,-8.4,-10.9])box(3,-.04,z,2.45,.14,.18,'#76583e');
     // dock posts and warm lanterns
     for(const x of [1.85,4.15])for(const z of [-3.3,-7.0,-10.5]){box(x,.72,z,.18,1.4,.18,'#79583d');sphere(x,1.5,z,.17,'#f0d18e',7,5);}
     // reeds / cattails at lake edge
