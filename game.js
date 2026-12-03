@@ -426,7 +426,7 @@
 
   function tick(now){const dt=Math.min(.05,(now-lastFrame)/1000||0);lastFrame=now;frame++;
     if(playing){gameSeconds+=dt;updateMovement(dt);updateFishing(dt);data.time=(data.time+dt*.04)%24;data.weatherClock+=dt;if(data.weatherClock>115){data.weatherClock=0;const weathers=['Clear','Cloudy','Rainy','Clear','Stormy'];data.weather=weathers[Math.floor(Math.random()*weathers.length)];syncWorldMood();if(data.weather==='Stormy')toast('A storm is moving across the lake.');}if(frame%20===0){updateHUD();updateInteraction();if(data.time%1<.02)save();}}
-    render(now);requestAnimationFrame(tick);
+    try { render(now); } catch (error) { console.error('Tidebound render error:', error); activateFallback(error); renderFallback(now); } requestAnimationFrame(tick);
   }
 
   buildWorld();
