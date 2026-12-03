@@ -141,6 +141,11 @@
     const x0=-27,z0=-27,cols=54,rows=48,stepX=1,stepZ=1;
     for(let iz=0;iz<rows;iz++)for(let ix=0;ix<cols;ix++){
       const x=x0+ix*stepX,z=z0+iz*stepZ;
+      // Leave the dock footprint open to the water below. The software
+      // fallback uses painter ordering, so distant lakebed triangles can
+      // otherwise appear in front of nearby dock planks.
+      const underDock=(x<5.9&&x+stepX>.1&&z< -2.0&&z+stepZ> -14.0);
+      if(underDock)continue;
       const h=(Math.sin(x*.23+z*.11)*.035+Math.cos(z*.29-x*.08)*.025);
       const h2=(Math.sin((x+1)*.23+z*.11)*.035+Math.cos(z*.29-(x+1)*.08)*.025);
       const h3=(Math.sin((x+1)*.23+(z+1)*.11)*.035+Math.cos((z+1)*.29-(x+1)*.08)*.025);
@@ -301,14 +306,14 @@
     box(20.1,2.05,.0,.28,.78,.28,'#8c7252');
     // Wooden dock built as non-overlapping boards on a simple support frame.
     for(let z=-2.45;z>-11.0;z-=.58){
-      box(3,.105,z,2.28,.12,.49,((Math.round(Math.abs(z)*10)%2)===0)?'#b08a5e':'#a47b52');
+      box(3,.105,z,2.28,.12,.60,((Math.round(Math.abs(z)*10)%2)===0)?'#b08a5e':'#a47b52');
     }
     for(const x of [1.82,4.18])for(const z of [-3.0,-5.7,-8.4,-10.9]){
       cylinder(x,-.72,z,.13,1.75,'#76583e',8);
       box(x,.12,z,.20,.18,.20,'#79583d');
     }
     // Wider end platform uses individual boards rather than a coplanar overlay.
-    for(let x=.58;x<5.42;x+=.62)box(x,.105,-12.0,.53,.12,3.05,'#b48e62');
+    for(let x=.58;x<5.42;x+=.62)box(x,.105,-12.0,.64,.12,3.05,'#b48e62');
     for(const x of [.48,5.52])for(const z of [-10.65,-13.35])cylinder(x,-.7,z,.14,1.7,'#76583e',8);
     // Cross-bracing beneath the deck.
     for(const z of [-3.0,-5.7,-8.4,-10.9])box(3,-.04,z,2.45,.14,.18,'#76583e');
