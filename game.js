@@ -122,6 +122,34 @@
     quad([x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0],color);
   }
   function plane(x0,z0,x1,z1,y,color,wave=0){quad([x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1],color,wave);}
+  function gridPlane(x0,z0,x1,z1,y,color,cols,rows,wave=0){
+    for(let iz=0;iz<rows;iz++)for(let ix=0;ix<cols;ix++){
+      const xa=x0+(x1-x0)*ix/cols,xb=x0+(x1-x0)*(ix+1)/cols;
+      const za=z0+(z1-z0)*iz/rows,zb=z0+(z1-z0)*(iz+1)/rows;
+      const a=[xa,y,za],b=[xb,y,za],d=[xa,y,zb],e=[xb,y,zb];
+      addTri(a,b,e,color,wave);addTri(a,e,d,color,wave);
+    }
+  }
+  function terrainColor(ix,iz){
+    const n=Math.abs(Math.sin(ix*127.1+iz*311.7)*43758.5453)%1;
+    const m=Math.abs(Math.sin(ix*17.3-iz*71.9)*15731.743)%1;
+    const palette=['#597c55','#5d8058','#62845b','#557650','#67885e','#5c7e55','#708d61'];
+    return rgb(palette[Math.floor((n*.72+m*.28)*palette.length)%palette.length]);
+  }
+  function buildTerrain(){
+    // A subdivided, gently rolling surface replaces the single featureless ground quad.
+    const x0=-27,z0=-27,cols=54,rows=48,stepX=1,stepZ=1;
+    for(let iz=0;iz<rows;iz++)for(let ix=0;ix<cols;ix++){
+      const x=x0+ix*stepX,z=z0+iz*stepZ;
+      const h=(Math.sin(x*.23+z*.11)*.035+Math.cos(z*.29-x*.08)*.025);
+      const h2=(Math.sin((x+1)*.23+z*.11)*.035+Math.cos(z*.29-(x+1)*.08)*.025);
+      const h3=(Math.sin((x+1)*.23+(z+1)*.11)*.035+Math.cos((z+1)*.29-(x+1)*.08)*.025);
+      const h4=(Math.sin(x*.23+(z+1)*.11)*.035+Math.cos((z+1)*.29-x*.08)*.025);
+      const a=[x,-.105+h,z],b=[x+1,-.105+h2,z],e=[x+1,-.105+h3,z+1],d=[x,-.105+h4,z+1];
+      const col=terrainColor(ix,iz);
+      addTri(a,b,e,col);addTri(a,e,d,col);
+    }
+  }
   function sphere(x,y,z,r,color,seg=9,rings=6,scale=[1,1,1]){
     for(let j=0;j<rings;j++){const t1=Math.PI*j/rings,t2=Math.PI*(j+1)/rings;
       for(let i=0;i<seg;i++){const p1=2*Math.PI*i/seg,p2=2*Math.PI*(i+1)/seg;
@@ -164,21 +192,30 @@
   }
   function roofPanel(a,b,c,d,color){quad(a,b,c,d,color);}
   function addTree(x,z,s=1,tint=0){
-    const greens=['#3d7156','#477d5c','#527f5a','#37694f','#5c8960'];
+    const greens=['#315f48','#3e7152','#4a7c57','#386b4c','#59885d'];
     const g=greens[tint%greens.length];
-    cylinder(x,0.04,z,.22*s,2.05*s,'#76523b',10);
-    cylinder(x,.02,z,.31*s,.24*s,'#896448',10);
+    // Low, soft shadow and tapered trunk give trees a clearer footing and scale.
+    sphere(x,.012,z,.94*s,.42*s,'#405f48',10,4,[1.25,.035,.95]);
+    cylinder(x,.04,z,.22*s,2.0*s,'#765039',11);
+    cylinder(x,.02,z,.30*s,.25*s,'#896447',11);
     if(tint%3!==1){
-      cone(x,1.05*s,z,1.12*s,2.05*s,g,11);
-      cone(x,1.85*s,z,.88*s,1.8*s,greens[(tint+1)%greens.length],11);
-      cone(x,2.55*s,z,.61*s,1.45*s,greens[(tint+2)%greens.length],10);
+      // Tiered fir canopy with offset layers rather than three identical spikes.
+      cone(x,1.0*s,z,1.02*s,1.95*s,g,12);
+      cone(x-.08*s,1.7*s,z+.03*s,.82*s,1.7*s,greens[(tint+1)%greens.length],12);
+      cone(x+.05*s,2.35*s,z-.02*s,.60*s,1.38*s,greens[(tint+2)%greens.length],12);
+      cone(x,2.88*s,z,.36*s,.95*s,'#6d9869',10);
     }else{
-      sphere(x,2.35*s,z,.96*s,g,12,8,[1.08,1,.96]);
-      sphere(x-.58*s,2.0*s,z+.12*s,.66*s,greens[(tint+1)%greens.length],10,7);
-      sphere(x+.55*s,2.12*s,z-.16*s,.69*s,greens[(tint+2)%greens.length],10,7);
-      sphere(x,2.92*s,z,.57*s,'#739b70',9,6);
+      // Broadleaf canopy made from interlocking clusters, with a shaded core.
+      sphere(x,2.2*s,z,.89*s,g,14,9,[1.08,.92,1]);
+      sphere(x-.54*s,2.0*s,z+.14*s,.57*s,greens[(tint+1)%greens.length],12,8);
+      sphere(x+.53*s,2.08*s,z-.14*s,.62*s,greens[(tint+2)%greens.length],12,8);
+      sphere(x,2.72*s,z,.56*s,'#70986a',12,7);
+      sphere(x-.25*s,2.35*s,z+.54*s,.42*s,'#638f61',10,7);
     }
-    sphere(x-.28*s,2.55*s,z+.48*s,.19*s,'#83a875',7,4,[1,.55,.8]);
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5;
+      sphere(x+Math.cos(a)*.48*s,2.28*s+Math.sin(a*2)*.13*s,z+Math.sin(a)*.40*s,.23*s,'#759a69',8,5,[1,.72,.95]);
+    }
   }
   function addGrass(x,z,scale=1,tint=0){
     const shades=['#76945d','#8aa36a','#638653','#9aaa70'];
@@ -190,41 +227,77 @@
   }
   function addRock(x,z,s=1){sphere(x,.18*s,z,.46*s,'#89978a',8,5,[1.35,.56,1]);}
   function buildWorld(){
-    plane(-70,-60,70,40,-.12,'#547b5d');
-    // Distant rolling tree line and low hills
-    for(let i=0;i<13;i++){const x=-30+i*5; sphere(x,1.0,-28,4.2,'#809b7b',8,5,[1.3,.55,.5]);}
-    // Water, lake shallows and shoreline
-    plane(-25,-32,25,-2,-.075,'#4f9698',1);
-    plane(-25,-5,25,-2,-.035,'#72b4aa',1);
-    // Shore sand lip
-    box(0,-.02,-2.05,50,.12,.6,'#c4b78f');
+    plane(-70,-60,70,40,-.14,'#4e7554');
+    buildTerrain();
+    // A layered far bank gives the lake a defined basin and a more natural horizon.
+    for(let i=0;i<16;i++){
+      const x=-31+i*4.1;
+      sphere(x,.72,-29,4.4,'#78936c',11,7,[1.45,.62,.56]);
+      sphere(x+.8,1.12,-29.8,2.45,'#819d73',10,6,[1.35,.58,.5]);
+    }
+    // Dense, subdivided water surface: the vertex shader can now animate real wave geometry.
+    gridPlane(-25,-32,25,-6,-.078,'#438d91',44,24,1);
+    gridPlane(-25,-6,25,-2,-.044,'#6da9a0',44,5,1);
+    // Sandy, irregular shoreline lip with a narrow wet-sand edge.
+    box(0,-.02,-2.12,50,.12,.68,'#b8a77d');
+    box(0,-.012,-1.72,48,.06,.16,'#8da18a');
+    // Pebbles and shoreline stones break up the clean edge.
+    for(let i=0;i<64;i++){
+      const x=-23+((i*37)%460)/10,z=-2.45+((i*19)%13)/10;
+      const size=.08+(i%4)*.035;
+      sphere(x,.025,z,size,i%3?'#9b9a78':'#7e8e7b',7,4,[1.55,.42,1]);
+    }
     // Winding path from village down to dock
     box(-1.2,-.005,1.0,5.0,.04,5.5,'#b9ab86');
     box(.3,-.004,-1.0,2.2,.04,3.6,'#b9ab86');
-    // Village market building, cream plaster / deep teal trim
-    box(-8,1.55,3.2,6.2,3.1,4.8,'#e7ddc4');
-    box(-8,3.15,3.2,6.35,.18,4.95,'#d6c9a9');
-    // gabled roof as two sloped planes
-    roofPanel([-11.25,3.18,.65],[-8,4.55,.65],[-8,4.55,5.75],[-11.25,3.18,5.75],'#315b58');
-    roofPanel([-8,4.55,.65],[-4.75,3.18,.65],[-4.75,3.18,5.75],[-8,4.55,5.75],'#3e6f68');
-    // Front facade door and display windows
-    box(-8,1.08,5.64,1.1,2.05,.10,'#315750');box(-8,1.03,5.72,.72,1.65,.06,'#8d7054');
-    box(-9.95,1.65,5.66,1.28,1.18,.09,'#4c8883');box(-6.05,1.65,5.66,1.28,1.18,.09,'#4c8883');
-    box(-9.95,1.65,5.72,1.12,1.0,.06,'#a8d1c6');box(-6.05,1.65,5.72,1.12,1.0,.06,'#a8d1c6');
-    box(-8,2.95,5.72,3.0,.42,.16,'#28534d');
-    // Sign above front
-    box(-8,3.02,5.83,2.5,.43,.12,'#d5bd88');
-    // sign word detail (slats)
-    for(let i=0;i<5;i++)box(-8.78+i*.39,3.02,5.91,.18,.055,.025,'#355b50');
-    // awning
-    box(-8,2.48,5.98,4.4,.15,.72,'#8fb8a1');
-    for(let i=0;i<6;i++)box(-10.05+i*.82,2.48,6.0,.43,.16,.74,i%2?'#f0e8d2':'#6f9d8c');
-    // Equipment shed on right
-    box(11.2,1.05,5.0,3.8,2.1,3.5,'#b9c5ae');
-    roofPanel([9.1,2.12,3.1],[11.2,3.08,3.1],[11.2,3.08,6.9],[9.1,2.12,6.9],'#80664d');
-    roofPanel([11.2,3.08,3.1],[13.3,2.12,3.1],[13.3,2.12,6.9],[11.2,3.08,6.9],'#947451');
-    box(11.2,.83,6.82,.95,1.55,.1,'#41645a');box(11.2,.83,6.89,.68,1.28,.05,'#967454');
-    box(11.2,2.05,6.93,1.65,.22,.11,'#31584f');
+    // Main fish market: scaled to the village street, with a proper gable, trim and porch.
+    box(-8,1.34,3.05,5.15,2.68,4.05,'#d8d1b9');
+    box(-8,2.70,3.05,5.28,.14,4.18,'#c8b995');
+    roofPanel([-10.82,2.78,.94],[-8,4.08,.94],[-8,4.08,5.16],[-10.82,2.78,5.16],'#31554f');
+    roofPanel([-8,4.08,.94],[-5.18,2.78,.94],[-5.18,2.78,5.16],[-8,4.08,5.16],'#3c6a60');
+    // Gable end caps close the roof instead of leaving a flat box silhouette.
+    addTri([-10.82,2.76,5.16],[-8,4.08,5.16],[-8,2.70,5.16],'#cfc7ad');
+    addTri([-8,4.08,5.16],[-5.18,2.76,5.16],[-8,2.70,5.16],'#cfc7ad');
+    addTri([-10.82,2.76,.94],[-8,2.70,.94],[-8,4.08,.94],'#cfc7ad');
+    addTri([-8,2.70,.94],[-5.18,2.76,.94],[-8,4.08,.94],'#cfc7ad');
+    // Eaves, roof ridge, fascia and subtle timber framing.
+    box(-8,2.80,5.19,5.45,.16,.16,'#574d3b');
+    box(-8,2.80,.91,5.45,.16,.16,'#574d3b');
+    box(-8,4.10,3.05,.16,.16,4.55,'#665542');
+    box(-8,1.35,5.13,5.08,.13,.12,'#80674d');
+    box(-10.45,1.45,3.0,.13,2.4,.13,'#9b8060');
+    box(-5.55,1.45,3.0,.13,2.4,.13,'#9b8060');
+    // Recessed entrance, framed windows and visible glass panes.
+    box(-8,1.0,5.13,1.02,1.95,.13,'#365b52');
+    box(-8,1.0,5.22,.72,1.60,.05,'#8a6244');
+    box(-9.72,1.55,5.14,1.16,1.02,.12,'#345d58');
+    box(-6.28,1.55,5.14,1.16,1.02,.12,'#345d58');
+    box(-9.72,1.55,5.22,.94,.80,.035,'#a8c8b7');
+    box(-6.28,1.55,5.22,.94,.80,.035,'#a8c8b7');
+    box(-9.72,1.55,5.25,.045,.8,.025,'#e1d8bd');
+    box(-6.28,1.55,5.25,.045,.8,.025,'#e1d8bd');
+    box(-8,2.51,5.24,2.35,.32,.14,'#28534d');
+    box(-8,2.57,5.34,2.05,.18,.08,'#d5bd88');
+    // A covered awning and two porch posts create a more readable storefront.
+    box(-8,2.30,5.78,4.05,.13,.86,'#789d88');
+    for(let i=0;i<6;i++)box(-9.88+i*.75,2.28,5.81,.54,.15,.82,i%2?'#e7dfc7':'#6d9984');
+    for(const x of [-9.72,-6.28])box(x,1.48,6.13,.10,1.8,.10,'#80664a');
+    box(-8,.52,6.13,4.7,.10,1.65,'#aa8b5d');
+    for(let i=0;i<8;i++)box(-10.1+i*.6,.60,6.13,.53,.055,1.58,i%2?'#b89464':'#9f7c50');
+    // Equipment hut is deliberately smaller and set back so it cannot dominate the lake view.
+    box(12.7, .92,4.4,2.75,1.84,2.85,'#c5c8b0');
+    roofPanel([11.15,1.86,2.88],[12.7,2.70,2.88],[12.7,2.70,5.92],[11.15,1.86,5.92],'#80664d');
+    roofPanel([12.7,2.70,2.88],[14.25,1.86,2.88],[14.25,1.86,5.92],[12.7,2.70,5.92],'#947451');
+    addTri([11.15,1.86,5.92],[12.7,2.70,5.92],[12.7,1.84,5.92],'#b7bea9');
+    addTri([12.7,2.70,5.92],[14.25,1.86,5.92],[12.7,1.84,5.92],'#b7bea9');
+    box(12.7,.75,5.87,.72,1.38,.10,'#41645a');
+    box(12.7,.75,5.94,.52,1.12,.05,'#967454');
+    box(12.7,1.83,5.98,1.45,.18,.10,'#31584f');
+    // Small framed side window and chimney make the hut legible at a glance.
+    box(14.10,1.10,4.45,.10,.68,.72,'#44665b');
+    box(14.16,1.10,4.45,.055,.49,.53,'#a9c8b7');
+    box(13.45,2.64,3.45,.35,1.1,.36,'#8c7252');
+    box(13.45,3.22,3.45,.48,.16,.47,'#6d5a43');
     // wooden dock walkway and platform
     box(3,-.005,-6.6,2.3,.28,9.3,'#926f4e');
     for(let z=-2.5;z>-11.2;z-=.62)box(3,.145,z,2.34,.045,.52,((Math.abs(z*10)%2)<1)?'#b08a5e':'#a47b52');
@@ -239,13 +312,16 @@
     // trees framing village. Leave middle clearing and route free.
     const trees=[[-18,1,1.3],[-17,9,1.1],[-14,14,1.35],[-12,-1,1.0],[-15,-9,1.2],[-12,-17,1.2],[-9,13,1.1],[-3,15,1.25],[3,16,1.1],[10,13,1.3],[15,9,1.25],[17,1,1.25],[15,-8,1.1],[11,-17,1.2],[20,-18,1.4],[-21,-21,1.3],[21,18,1.4],[-24,5,1.5],[-22,-5,1.25],[-20,17,1.4],[-17,20,1.35],[-8,20,1.2],[0,21,1.3],[8,21,1.2],[17,19,1.45],[23,12,1.5],[23,-5,1.35],[19,-14,1.25],[-23,-17,1.35],[-18,-24,1.4],[14,-23,1.4],[23,-24,1.45]];
     trees.forEach((t,i)=>addTree(t[0],t[1],t[2],i));
+    // Grove clusters behind the houses and around the outer shore, leaving paths open.
+    const groves=[[-24,12],[-22,15],[-20,12],[-18,18],[-14,19],[-11,21],[-7,18],[-3,21],[2,19],[7,20],[12,18],[16,16],[20,16],[23,8],[22,2],[21,-9],[18,-20],[-22,-12],[-19,-20],[-15,-23],[16,-25],[22,-20]];
+    groves.forEach((p,i)=>addTree(p[0],p[1],.78+(i%4)*.13,i+1));
     // small pines near the far bank
     for(let i=0;i<9;i++){const x=-20+i*5; cylinder(x,0,-25,.18,1.6,'#795c43',7);cone(x,1.1,-25,1.05,2.6,'#426d58',8);cone(x,2.2,-25,.78,2.0,'#4f8061',8);}
     [[-13,0,.8],[-11,-1,.6],[-2,0,.7],[6,-1,.8],[11,-2,.65],[13,5,.8],[-14,7,.8]].forEach(p=>addRock(p[0],p[1],p[2]));
     // fence near back of the village
     for(let x=-16;x<-11;x+=1.7){box(x,.52,10,.12,1,.12,'#987653');}box(-13.5,.72,10,5.2,.12,.12,'#b08b60');
     // Layered grass tufts and wildflowers break up the broad, flat ground.
-    for(let i=0;i<360;i++){
+    for(let i=0;i<260;i++){
       const x=-25+((i*73)%497)/10,z=-23+((i*137)%410)/10;
       if((x>-11.5&&x<-4.5&&z>.5&&z<6)||(x>5&&x<11&&z>.5&&z<6)||(x>1.5&&x<4.5&&z>-14&&z<-.8))continue;
       if(z<-2.3)continue;
