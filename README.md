@@ -1,51 +1,40 @@
-# Tidebound — Fishing Village
+# Tidebound — Fishing Frontier
 
-Tidebound is a local-first, first-person 3D fishing and market game. It is built with vanilla HTML, CSS, JavaScript, and a small custom WebGL renderer. There is no package manager, build step, account, backend, remote 3D engine, or external game asset dependency.
+Tidebound is a single-player, local-first pixel-art open-world fishing RPG. Explore the connected Willowreach world from a top-down third-person perspective, fish the lake, sell your catch, upgrade your tackle, and build your angler career.
 
-## Play locally
+## Play
 
-Open `index.html` in a current browser with WebGL enabled. For the most reliable local testing, serve the folder with any static file server (for example, `python -m http.server 8000`) and open `http://localhost:8000`.
-
-## Publish with GitHub Pages
-
-1. Open the repository's **Settings → Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**.
-3. Select **main** and **/(root)**, then save.
-4. GitHub Pages will provide the published game URL after deployment.
+Open `index.html` in a modern browser, or publish the repository with GitHub Pages. The game uses Canvas 2D, vanilla JavaScript, and CSS. It has no build step, account, backend, package manager, or external game-asset dependency.
 
 ## Current playable build
 
-- First-person 3D village with a lake, shoreline, fishing dock, market, equipment shed, paths, rocks, and trees.
-- Keyboard movement (WASD), mouse-look, sprint, jump, crouch, and interaction prompts.
-- Touch joystick, drag-to-look, and mobile action controls.
-- Cast, wait for a bite, hook, and reel in short bursts while managing line tension.
-- Catch data includes species, rarity, size, weight, length, special colour variants, and sale value.
-- Fish market with immediate single-fish sales and a bulk-list option.
-- Fishing equipment and market upgrades that affect catch control, line recovery, bite timing, and sale value.
-- Fish journal, species discoveries, personal records, XP, levels, and achievements.
-- Day/night cycle, changing weather, rain/storm atmosphere, and procedural ambient audio with a mute toggle.
-- Automatic local saving plus a JSON save export in the menu.
-- Graphics-quality option for lower-powered devices.
+- Seamless, scrollable pixel-art world with a lake, forest, meadow, village paths, market, tackle shop, and player cabin.
+- Third-person character movement with camera follow, collisions, sprinting, and keyboard or touch controls.
+- Shore fishing with casting, bite timing, hook setting, line tension, and active reeling.
+- Eight fish species across common, uncommon, rare, epic, and legendary rarities.
+- Fish weight, sale value, collection discoveries, personal-best tracking, and catch records.
+- Fish market with bulk selling and a working coin economy.
+- Tackle shop with rod, line, and lure upgrades.
+- Angler XP, levels, journal, basket, cabin statistics, and save export.
+- Automatic local saving with no server or account required.
+- Responsive interface for desktop, Chromebook, and mobile browsers.
 
 ## Controls
 
-| Action | Keyboard / mouse | Touch |
+| Action | Keyboard | Touch |
 |---|---|---|
 | Move | WASD / arrow keys | Left joystick |
-| Look | Mouse (click the world to capture) | Drag the world |
-| Sprint | Shift | Hold **Run** |
-| Jump | Space | **Jump** |
-| Crouch | Ctrl | Hold **Crouch** |
-| Interact | E | **Use** |
-| Fishing | Use the on-screen fishing action | Tap the fishing action |
+| Sprint | Shift | — |
+| Cast / set hook | Space / F | Fish button |
+| Interact with nearby building | E | E button |
+| Open fish journal | J | Journal button |
+| Open fish basket | I | Bag button |
+| Menu | Menu button | Menu button |
 
 ## Saving
 
-Progress is stored in this browser using `localStorage`. It is offline and device-local; it does not automatically sync between devices. Use **Menu → Export** to save a backup JSON file. Clearing browser site data will remove the local save unless you exported a backup.
+Progress is stored in this browser using `localStorage`. It is offline and device-local; it does not automatically sync between devices. Use **Cabin → Export JSON** to download a backup. Clearing browser site data removes the local save unless you exported a backup.
 
-## Development scope
+## Current scope
 
-This commit establishes the playable starting village and core loop. The selected long-term design includes additional freshwater and saltwater regions, boats, larger business facilities, and more fish species; those are not represented as unlocked content in this first playable milestone yet.
-
-## Graphics compatibility
-Tidebound renders its village with WebGL when the browser produces visible scene pixels. The startup check detects a blank or lost WebGL surface and switches to a software perspective renderer that draws the same 3D village mesh with Canvas 2D. A vector landscape remains visible while the renderer starts, so the game never intentionally presents an empty world behind its controls. The software renderer is capped for mobile performance.
+The first focused open-world milestone includes one connected region and the complete core loop: explore, fish, collect, sell, earn XP, and upgrade equipment. Additional regions, boats, expanded business management, and more fish can be added after this foundation is tested.
